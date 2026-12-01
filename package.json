@@ -1,0 +1,27 @@
+{
+  "name": "@airboxhq/api",
+  "version": "0.1.0",
+  "description": "Node.js SDK for the Airbox API: WhatsApp and Instagram messages through one REST API.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["airbox", "whatsapp", "instagram", "messaging", "api", "sdk"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/airboxhq/airbox-node.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
