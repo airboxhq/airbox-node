@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Airbox, VERSION } from '../index.js';
+
+const BASE = 'https://api.test/v1';
+
+function setup(answer = { status: 200, body: {} }) {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, ...init });
+    const { status, body, bytes } = typeof answer === 'function' ? answer(url, init) : answer;
+
+    return new Response(bytes ?? JSON.stringify(body), { status });
+  };
+
+  return { calls, client: new Airbox('key_1', { baseUrl: BASE, fetch }) };
+}
+
+const json = (call) => JSON.parse(call.body);
+
+test('version is 0.2.0 and the User-Agent says so', async () => {
+  const { client, calls } = setup();
+  await client.messages.get('m1');
+
+  assert.equal(VERSION, '0.2.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.2.0');
+});
+
+test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  const result = await client.messages.send({ to: '+7701', channel: 'whatsapp', type: 'image', image: { mediaId: 'med_1' } }, { idempotencyKey: 'k1' });
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/messages`);
+  assert.equal(calls[0].headers.Authorization, 'Bearer key_1');
+  assert.equal(calls[0].headers['Content-Type'], 'application/json');
+  assert.equal(calls[0].headers['Idempotency-Key'], 'k1');
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'whatsapp', type: 'image', image: { media_id: 'med_1' } });
+  assert.deepEqual(result, { data: { id: 'm1' }, error: null });
+});
+
+test('messages.get', async () => {
+  const { client, calls } = setup({ status: 200, body: { id: 'a/b', status: 'sent' } });
+  const result = await client.messages.get('a/b');
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/messages/a%2Fb`);
+  assert.equal(calls[0].headers.Accept, 'application/json');
+  assert.equal(calls[0].body, undefined);
+  assert.equal(calls[0].headers['Content-Type'], undefined);
+  assert.equal(result.data.status, 'sent');
+});
+
+test('messages.sendText defaults to auto', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  const result = await client.messages.sendText({ to: '+7701', body: 'Hi' }, { idempotencyKey: 'k2' });
+
+  assert.equal(calls[0].url, `${BASE}/messages`);
+  assert.equal(calls[0].headers['Idempotency-Key'], 'k2');
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'text', text: { body: 'Hi' } });
+  assert.equal(result.data.id, 'm1');
+});
+
+test('messages.sendImage and sendVideo by url and by mediaId, no nulls', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  await client.messages.sendImage({ to: '+7701', url: 'https://x/y.jpg', caption: 'Look' });
+  await client.messages.sendImage({ to: '+7701', mediaId: 'med_1', channel: 'whatsapp' });
+  await client.messages.sendVideo({ to: '+7701', mediaId: 'med_2', caption: 'Clip' });
+  await client.messages.sendVideo({ to: '+7701', url: 'https://x/y.mp4' });
+
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'image', image: { url: 'https://x/y.jpg', caption: 'Look' } });
+  assert.deepEqual(json(calls[1]), { to: '+7701', channel: 'whatsapp', type: 'image', image: { media_id: 'med_1' } });
+  assert.deepEqual(json(calls[2]), { to: '+7701', channel: 'auto', type: 'video', video: { media_id: 'med_2', caption: 'Clip' } });
+  assert.deepEqual(json(calls[3]), { to: '+7701', channel: 'auto', type: 'video', video: { url: 'https://x/y.mp4' } });
+});
+
+test('messages.sendAudio and sendVoice', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  await client.messages.sendAudio({ to: '+7701', url: 'https://x/a.mp3' });
+  await client.messages.sendVoice({ to: '+7701', mediaId: 'med_3' });
+
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'audio', audio: { url: 'https://x/a.mp3' } });
+  assert.deepEqual(json(calls[1]), { to: '+7701', channel: 'auto', type: 'voice', voice: { media_id: 'med_3' } });
+});
+
+test('templates.list answers the array inside data', async () => {
+  const templates = [{ name: 'order_ready', language: 'ru', category: 'utility', parameters: ['1'], body: 'Hi {{1}}' }];
+  const { client, calls } = setup({ status: 200, body: { data: templates } });
+  const result = await client.templates.list();
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/templates`);
+  assert.deepEqual(result, { data: templates, error: null });
+});
+
+test('templates.send with positional and named parameters', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  await client.templates.send('order_ready', { to: '+7701', language: 'ru', parameters: ['Asel', '1042'] }, { idempotencyKey: 'k3' });
+  await client.templates.send('order_ready', { to: '+7701', language: 'ru', parameters: { firstName: 'Asel' }, channel: 'whatsapp' });
+  await client.templates.send('hello', { to: '+7701', language: 'en' });
+
+  assert.equal(calls[0].url, `${BASE}/messages`);
+  assert.equal(calls[0].headers['Idempotency-Key'], 'k3');
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'whatsapp', type: 'template', template: { name: 'order_ready', language: 'ru', parameters: ['Asel', '1042'] } });
+  assert.deepEqual(json(calls[1]).template.parameters, { firstName: 'Asel' });
+  assert.deepEqual(json(calls[2]).template, { name: 'hello', language: 'en' });
+});
+
+test('media.upload sends multipart without a Content-Type of its own', async () => {
+  const media = { id: 'med_1', channel: 'whatsapp', mime_type: 'audio/ogg', size: 3, expires_at: '2026-11-08T09:30:00+00:00' };
+  const { client, calls } = setup({ status: 201, body: media });
+  const result = await client.media.upload(Buffer.from([1, 2, 3]), { filename: 'voice.ogg', contentType: 'audio/ogg' });
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/media`);
+  assert.equal(calls[0].headers['Content-Type'], undefined);
+  assert.equal(calls[0].headers.Authorization, 'Bearer key_1');
+  assert.ok(calls[0].body instanceof FormData);
+
+  const file = calls[0].body.get('file');
+  assert.equal(file.name, 'voice.ogg');
+  assert.equal(file.type, 'audio/ogg');
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), new Uint8Array([1, 2, 3]));
+  assert.equal(calls[0].body.get('channel'), 'whatsapp');
+  assert.deepEqual(result, { data: media, error: null });
+});
+
+test('media.upload defaults for a Uint8Array and a typed Blob', async () => {
+  const { client, calls } = setup({ status: 201, body: {} });
+  await client.media.upload(new Uint8Array([9]), { channel: 'instagram' });
+  await client.media.upload(new Blob(['x'], { type: 'image/png' }));
+
+  const first = calls[0].body.get('file');
+  assert.equal(first.name, 'file');
+  assert.equal(first.type, 'application/octet-stream');
+  assert.equal(calls[0].body.get('channel'), 'instagram');
+
+  const second = calls[1].body.get('file');
+  assert.equal(second.type, 'image/png');
+  assert.equal(calls[1].body.get('channel'), 'whatsapp');
+});
+
+test('media.download answers the bytes and asks for any type', async () => {
+  const bytes = new Uint8Array([0, 255, 10, 13, 128]);
+  const { client, calls } = setup({ status: 200, bytes });
+  const result = await client.media.download('med_1');
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/media/med_1`);
+  assert.equal(calls[0].headers.Accept, '*/*');
+  assert.equal(result.error, null);
+  assert.ok(result.data instanceof Uint8Array);
+  assert.deepEqual(result.data, bytes);
+});
+
+test('media.download decodes a JSON error', async () => {
+  const { client } = setup({ status: 404, body: { error: { code: 'media_not_found', message: 'Gone.', request_id: 'req_1' } } });
+  const result = await client.media.download('med_x');
+
+  assert.equal(result.data, null);
+  assert.equal(result.error.code, 'media_not_found');
+  assert.equal(result.error.status, 404);
+  assert.equal(result.error.requestId, 'req_1');
+});
+
+test('contacts.grantConsent and withdrawConsent encode the phone', async () => {
+  const consent = { phone: '+77011234567', contact_id: 'c1', channel: 'whatsapp', granted: true, recorded_at: 'now' };
+  const { client, calls } = setup({ status: 201, body: consent });
+  const granted = await client.contacts.grantConsent('+77011234567');
+  const withdrawn = await client.contacts.withdrawConsent('+77011234567');
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/contacts/%2B77011234567/consent`);
+  assert.equal(calls[0].body, undefined);
+  assert.equal(calls[0].headers['Content-Type'], undefined);
+  assert.equal(calls[1].method, 'DELETE');
+  assert.equal(calls[1].url, `${BASE}/contacts/%2B77011234567/consent`);
+  assert.equal(calls[1].body, undefined);
+  assert.deepEqual(granted.data, consent);
+  assert.equal(withdrawn.error, null);
+});
+
+test('channels.list answers the array inside data', async () => {
+  const channels = [{ channel: 'whatsapp', status: 'connected' }];
+  const { client, calls } = setup({ status: 200, body: { data: channels } });
+  const result = await client.channels.list();
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/channels`);
+  assert.deepEqual(result, { data: channels, error: null });
+});
+
+test('test.inbound sends the body as given', async () => {
+  const inbound = { id: 'i1', from: '+7701', text: { body: 'Hello' } };
+  const { client, calls } = setup({ status: 201, body: inbound });
+  const result = await client.test.inbound({ from: '+7701', text: { body: 'Hello' }, name: 'Asel' });
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/test/inbound`);
+  assert.equal(calls[0].headers['Content-Type'], 'application/json');
+  assert.deepEqual(json(calls[0]), { from: '+7701', text: { body: 'Hello' }, name: 'Asel' });
+  assert.deepEqual(result.data, inbound);
+});
+
+test('an error answer becomes { data: null, error }', async () => {
+  const { client } = setup({ status: 403, body: { error: { code: 'test_key_required', message: 'No.', request_id: 'req_2', message_id: 'm9' } } });
+  const result = await client.test.inbound({ from: '+7701', text: { body: 'x' } });
+
+  assert.deepEqual(result, {
+    data: null,
+    error: { code: 'test_key_required', message: 'No.', status: 403, requestId: 'req_2', messageId: 'm9' },
+  });
+});
+
+test('a list call passes its error through', async () => {
+  const { client } = setup({ status: 401, body: { error: { code: 'unauthenticated', message: 'No.', request_id: 'r' } } });
+  const result = await client.channels.list();
+
+  assert.equal(result.data, null);
+  assert.equal(result.error.code, 'unauthenticated');
+});
+
+test('a network failure answers network_error', async () => {
+  const client = new Airbox('k', { baseUrl: BASE, fetch: async () => { throw new Error('down'); } });
+  const result = await client.templates.list();
+
+  assert.equal(result.error.code, 'network_error');
+  assert.equal(result.error.status, 0);
+});
