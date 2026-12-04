@@ -33,8 +33,8 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Trusted publishing needs npm 11.5.1 or later
-        run: npm install -g npm@^11.5.1
+      - name: Staged publishing needs npm 11.15.0 or later
+        run: npm install -g npm@^11.15.0
 
       - name: The tag and package.json agree
         run: |
@@ -44,4 +44,5 @@ jobs:
 
       - run: npm test
 
-      - run: npm publish
+      - name: Stage the release, a maintainer approves it on npmjs.com
+        run: npm stage publish
