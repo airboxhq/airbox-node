@@ -83,9 +83,20 @@ await writeFile("copy.ogg", bytes);
 ## Contacts
 
 ```js
+const { data: page } = await client.contacts.list({ phone: "+77011234567" });
+console.log(page.data, page.has_more);
+
+const { data: contact } = await client.contacts.get(page.data[0].id);
+
+const { data: conversation } = await client.contacts.listMessages(contact.id, { limit: 50 });
+console.log(conversation.data.map((message) => message.direction));
+
 await client.contacts.grantConsent("+77011234567");
 await client.contacts.withdrawConsent("+77011234567");
 ```
+
+`list` and `listMessages` answer a page, `{ data, has_more }`, newest first for messages. Pass the `id` of the last
+item as `after` to get the next page, and `limit` (1 to 100) to size it. Params you leave out are not sent.
 
 ## Channels
 

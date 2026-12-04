@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://crm.fintelligence.kz/api/v1';
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -134,6 +134,29 @@ class Contacts {
 
   constructor(client) {
     this.#client = client;
+  }
+
+  /** A page of contacts. Filter by `phone`, page with `limit` and `after`. */
+  list({ phone, limit, after } = {}) {
+    const query = new URLSearchParams(
+      Object.entries({ phone, limit, after }).filter(([, value]) => value !== undefined && value !== null),
+    ).toString();
+
+    return this.#client.request('GET', `/contacts${query ? `?${query}` : ''}`);
+  }
+
+  /** A contact by its id. */
+  get(id) {
+    return this.#client.request('GET', `/contacts/${encodeURIComponent(id)}`);
+  }
+
+  /** A page of the contact's conversation, newest first. Page with `limit` and `after`, the id of the last message. */
+  listMessages(id, { limit, after } = {}) {
+    const query = new URLSearchParams(
+      Object.entries({ limit, after }).filter(([, value]) => value !== undefined && value !== null),
+    ).toString();
+
+    return this.#client.request('GET', `/contacts/${encodeURIComponent(id)}/messages${query ? `?${query}` : ''}`);
   }
 
   /** Records the contact's consent to be written to. */

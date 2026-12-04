@@ -143,6 +143,63 @@ export interface InboundMessage {
   free_text_until: string;
 }
 
+export interface Contact {
+  id: string;
+  name: string;
+  phone: string | null;
+  instagram_id: string | null;
+  /** The channel the customer last wrote on: `whatsapp`, `instagram` or `simulator`. */
+  channel: string | null;
+  free_text_until: string | null;
+  consent: boolean;
+  opted_out: boolean;
+  last_message_at: string | null;
+  created_at: string;
+}
+
+export interface ListContactsParams {
+  /** A phone in E.164, the `+` is optional. */
+  phone?: string;
+  /** 1 to 100. */
+  limit?: number;
+  /** The `id` of the last contact on the previous page. */
+  after?: string;
+}
+
+export interface ListMessagesParams {
+  /** 1 to 100. */
+  limit?: number;
+  /** The `id` of the last message on the previous page. */
+  after?: string;
+}
+
+/** One page of a list, with `has_more` true when another page follows. */
+export interface Page<T> {
+  data: T[];
+  has_more: boolean;
+}
+
+/** A message the customer sent: the `message.received` webhook's `data`. */
+export interface InboundConversationMessage extends InboundMessage {
+  direction: 'inbound';
+}
+
+/** A message you sent, as `messages.get` answers it. */
+export interface OutboundConversationMessage extends Message {
+  direction: 'outbound';
+  to: string;
+  contact_id: string;
+  type: string;
+  error: unknown;
+  sent_by: string | null;
+  created_at: string;
+  sent_at: string | null;
+  delivered_at: string | null;
+  read_at: string | null;
+}
+
+export type ConversationMessage = InboundConversationMessage | OutboundConversationMessage;
+
 export declare class Airbox {
   /**
    * @param apiKey A test key sends to the simulator, a live key to your connected channels.
@@ -170,6 +227,9 @@ export declare class Airbox {
   };
 
   contacts: {
+    list(params?: ListContactsParams): Promise<Result<Page<Contact>>>;
+    get(id: string): Promise<Result<Contact>>;
+    listMessages(id: string, params?: ListMessagesParams): Promise<Result<Page<ConversationMessage>>>;
     grantConsent(phone: string): Promise<Result<Consent>>;
     withdrawConsent(phone: string): Promise<Result<Consent>>;
   };

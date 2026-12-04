@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.2.0 and the User-Agent says so', async () => {
+test('version is 0.3.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.2.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.2.0');
+  assert.equal(VERSION, '0.3.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.3.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -226,4 +226,57 @@ test('a network failure answers network_error', async () => {
 
   assert.equal(result.error.code, 'network_error');
   assert.equal(result.error.status, 0);
+});
+
+test('contacts.list sends only the params given and encodes the phone', async () => {
+  const page = { data: [{ id: 'c1', phone: '+77011234567' }], has_more: false };
+  const { client, calls } = setup({ status: 200, body: page });
+  const result = await client.contacts.list({ phone: '+77011234567', limit: 50, after: 'c0' });
+  await client.contacts.list();
+  await client.contacts.list({ limit: 5 });
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/contacts?phone=%2B77011234567&limit=50&after=c0`);
+  assert.equal(calls[1].url, `${BASE}/contacts`);
+  assert.equal(calls[2].url, `${BASE}/contacts?limit=5`);
+  assert.equal(calls[0].body, undefined);
+  assert.deepEqual(result, { data: page, error: null });
+});
+
+test('contacts.get encodes the id and answers the contact', async () => {
+  const contact = { id: 'a/b', name: 'Asel', phone: null, consent: true };
+  const { client, calls } = setup({ status: 200, body: contact });
+  const result = await client.contacts.get('a/b');
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/contacts/a%2Fb`);
+  assert.deepEqual(result, { data: contact, error: null });
+});
+
+test('contacts.listMessages pages the conversation with a direction on each message', async () => {
+  const page = {
+    data: [
+      { direction: 'outbound', id: 'm2', to: '+77011234567', status: 'read' },
+      { direction: 'inbound', id: 'm1', from: '+77011234567' },
+    ],
+    has_more: true,
+  };
+  const { client, calls } = setup({ status: 200, body: page });
+  const result = await client.contacts.listMessages('c/1', { limit: 50, after: 'm0' });
+  await client.contacts.listMessages('c1');
+
+  assert.equal(calls[0].url, `${BASE}/contacts/c%2F1/messages?limit=50&after=m0`);
+  assert.equal(calls[1].url, `${BASE}/contacts/c1/messages`);
+  assert.deepEqual(result.data.data.map((message) => message.direction), ['outbound', 'inbound']);
+  assert.equal(result.data.has_more, true);
+});
+
+test('contacts.get answers the API error for an unknown id', async () => {
+  const { client } = setup({ status: 404, body: { error: { code: 'not_found', message: 'No such contact.', request_id: 'req_1' } } });
+  const result = await client.contacts.get('nope');
+
+  assert.equal(result.data, null);
+  assert.equal(result.error.code, 'not_found');
+  assert.equal(result.error.status, 404);
+  assert.equal(result.error.requestId, 'req_1');
 });
