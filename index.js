@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airbox.kz/v1';
-export const VERSION = '0.3.1';
+export const VERSION = '0.3.2';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
