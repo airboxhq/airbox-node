@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.3.0 and the User-Agent says so', async () => {
+test('version is 0.3.1 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.3.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.3.0');
+  assert.equal(VERSION, '0.3.1');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.3.1');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {

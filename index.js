@@ -3,8 +3,8 @@
  * Every call answers `{ data, error }`: one of them is null.
  */
 
-export const DEFAULT_BASE_URL = 'https://crm.fintelligence.kz/api/v1';
-export const VERSION = '0.3.0';
+export const DEFAULT_BASE_URL = 'https://api.airbox.kz/v1';
+export const VERSION = '0.3.1';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
