@@ -110,13 +110,38 @@ export interface Consent {
   recorded_at: string;
 }
 
+/** One reason a WhatsApp number sends with limits or not at all. */
+export interface ChannelHealthReason {
+  /** The number, the client's WhatsApp account, its business portfolio, or our app at Meta. */
+  part: 'number' | 'account' | 'business' | 'app';
+  status: 'limited' | 'blocked';
+  /** What it is, when Airbox knows it. More codes may come. */
+  cause: 'payment_failed' | 'display_name_not_approved' | (string & {}) | null;
+}
+
+/** Meta's verdict on a WhatsApp number: whether it can send, and why not. */
+export interface ChannelHealth {
+  /** Null until Meta is first asked. */
+  status: 'available' | 'limited' | 'blocked' | null;
+  /** What blocks comes first. Empty when all is well. */
+  reasons: ChannelHealthReason[];
+  name_status: string | null;
+  checked_at: string | null;
+}
+
 export interface Channel {
   channel: string;
   status: string;
   sends_to: string | null;
   account: { address: string; name: string; url: string } | null;
   quality: string | null;
-  limits: { new_customers_per_day: number | null; messages_per_second: number | null };
+  limits: {
+    new_customers_per_day: number | null;
+    new_customers_last_24h: number | null;
+    messages_per_second: number | null;
+  };
+  /** WhatsApp only, null on other channels. */
+  health: ChannelHealth | null;
   rules: { free_text_window_hours: number; templates: boolean; receipts: string[] };
   alerts: unknown[];
   whatsapp?: { shared_with_phone_app: boolean };
