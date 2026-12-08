@@ -129,9 +129,23 @@ export interface ChannelHealth {
   checked_at: string | null;
 }
 
+/** Why a channel is `disconnected`. More codes may come. */
+export type ChannelDisconnectReason =
+  | 'client_disconnected'
+  | 'phone_inactive'
+  | 'phone_changed'
+  | 'number_reregistered'
+  | 'account_deleted'
+  | 'disabled'
+  | 'access_revoked'
+  | 'other'
+  | (string & {});
+
 export interface Channel {
   channel: string;
   status: string;
+  /** Why the channel was cut, null for any other status than `disconnected`. */
+  disconnect_reason: ChannelDisconnectReason | null;
   sends_to: string | null;
   account: { address: string; name: string; url: string } | null;
   quality: string | null;
