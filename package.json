@@ -20,7 +20,7 @@
   },
   "keywords": ["airbox", "whatsapp", "instagram", "messaging", "api", "sdk"],
   "license": "MIT",
-  "homepage": "https://airbox.kz/en/docs/sdks",
+  "homepage": "https://airboxhq.dev/docs/sdks",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/airboxhq/airbox-node.git"
