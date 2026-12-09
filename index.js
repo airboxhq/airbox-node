@@ -3,8 +3,8 @@
  * Every call answers `{ data, error }`: one of them is null.
  */
 
-export const DEFAULT_BASE_URL = 'https://api.airbox.kz/v1';
-export const VERSION = '0.3.4';
+export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
+export const VERSION = '0.4.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -198,6 +198,153 @@ class Test {
   }
 }
 
+/** A webhook that did not verify: a header is missing, the time is stale or no signature matches. Answer 400. */
+export class WebhookVerificationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'WebhookVerificationError';
+  }
+}
+
+const encoder = new TextEncoder();
+
+function webhookKey(secret) {
+  const value = secret || globalThis.process?.env?.AIRBOX_WEBHOOK_SECRET;
+
+  if (!value) {
+    throw new Error('Set AIRBOX_WEBHOOK_SECRET to the signing secret of your webhook, it starts with whsec_.');
+  }
+
+  const bytes = base64Bytes(value.startsWith('whsec_') ? value.slice(6) : value);
+
+  if (!bytes || bytes.length === 0) {
+    throw new Error('The webhook signing secret is not valid. Copy it again from the Airbox area, it starts with whsec_.');
+  }
+
+  return bytes;
+}
+
+/** The bytes of a standard base64 string, or null when it is not one. */
+function base64Bytes(text) {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text)) {
+    return null;
+  }
+
+  try {
+    return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** One header by name, whatever the case. A list answers its first value. */
+function headerValue(headers, name) {
+  let value;
+
+  if (typeof headers?.get === 'function' && !(headers instanceof Map)) {
+    value = headers.get(name);
+  } else {
+    for (const [key, item] of headers instanceof Map ? headers : Object.entries(headers ?? {})) {
+      if (String(key).toLowerCase() === name) {
+        value = item;
+        break;
+      }
+    }
+  }
+
+  return String(Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
+}
+
+function payloadBytes(payload) {
+  if (typeof payload === 'string') {
+    return encoder.encode(payload);
+  }
+
+  if (payload instanceof ArrayBuffer) {
+    return new Uint8Array(payload);
+  }
+
+  if (ArrayBuffer.isView(payload)) {
+    return new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+  }
+
+  throw new TypeError('The webhook payload must be the raw body: a string, a Uint8Array or an ArrayBuffer.');
+}
+
+/**
+ * Checks a webhook's Standard Webhooks signature and answers the typed event.
+ * Pass the raw body exactly as received, never re-encoded JSON. It needs no API key.
+ * It uses Web Crypto, and on Node 18 takes it from `node:crypto`.
+ *
+ * @param {string | Uint8Array | ArrayBuffer} payload The raw request body.
+ * @param {Record<string, string | string[] | undefined> | Headers | Map<string, string>} headers The request headers.
+ * @param {string} [secret] The `whsec_` signing secret. Defaults to `AIRBOX_WEBHOOK_SECRET`.
+ * @param {{ tolerance?: number }} [options] `tolerance` is how many seconds the timestamp may be off, 300 by default.
+ * @throws {WebhookVerificationError} When the webhook is not genuine or not fresh.
+ * @throws {Error} When no valid secret is set.
+ */
+export async function verifyWebhook(payload, headers, secret, options = {}) {
+  const key = webhookKey(secret);
+  const id = headerValue(headers, 'webhook-id');
+  const timestamp = headerValue(headers, 'webhook-timestamp');
+  const signatures = headerValue(headers, 'webhook-signature');
+
+  if (id === '' || timestamp === '' || signatures === '' || !/^[0-9]+$/.test(timestamp)) {
+    throw new WebhookVerificationError('The webhook headers are missing or malformed.');
+  }
+
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > (options.tolerance ?? 300)) {
+    throw new WebhookVerificationError('The webhook timestamp is outside the tolerance.');
+  }
+
+  const body = payloadBytes(payload);
+  const prefix = encoder.encode(`${id}.${timestamp}.`);
+  const signed = new Uint8Array(prefix.length + body.length);
+
+  signed.set(prefix);
+  signed.set(body, prefix.length);
+
+  const subtle = (globalThis.crypto ?? (await import('node:crypto')).webcrypto).subtle;
+  const hmac = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  let genuine = false;
+
+  for (const candidate of signatures.split(' ')) {
+    const comma = candidate.indexOf(',');
+    const signature = comma === -1 ? null : base64Bytes(candidate.slice(comma + 1));
+
+    if (candidate.slice(0, comma) === 'v1' && signature && (await subtle.verify('HMAC', hmac, signature, signed))) {
+      genuine = true;
+    }
+  }
+
+  if (!genuine) {
+    throw new WebhookVerificationError('No webhook signature matches.');
+  }
+
+  let event;
+
+  try {
+    event = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    throw new WebhookVerificationError('The webhook body is not JSON.');
+  }
+
+  if (event === null || typeof event !== 'object' || typeof event.type !== 'string') {
+    throw new WebhookVerificationError('The webhook body is not an event.');
+  }
+
+  return event;
+}
+
+class Webhooks {
+  /**
+   * Checks a webhook and answers the typed event, the same as `verifyWebhook`.
+   */
+  verify(payload, headers, secret, options) {
+    return verifyWebhook(payload, headers, secret, options);
+  }
+}
+
 /** The Airbox API client. Make it with your API key, then call its resources: `client.messages.send(...)`. */
 export class Airbox {
   #apiKey;
@@ -222,6 +369,7 @@ export class Airbox {
     this.contacts = new Contacts(this);
     this.channels = new Channels(this);
     this.test = new Test(this);
+    this.webhooks = new Webhooks();
   }
 
   /**

@@ -239,6 +239,79 @@ export interface OutboundConversationMessage extends Message {
 
 export type ConversationMessage = InboundConversationMessage | OutboundConversationMessage;
 
+/** The workspace a webhook event belongs to. */
+export interface WebhookWorkspace {
+  id: string;
+  name: string;
+}
+
+interface WebhookEventOf<Type extends string, Data> {
+  type: Type;
+  /** When the event happened. The `webhook-timestamp` header is when this try was sent. */
+  timestamp: string;
+  workspace: WebhookWorkspace;
+  data: Data;
+}
+
+/** A customer wrote to you. */
+export type MessageReceivedEvent = WebhookEventOf<'message.received', InboundMessage>;
+
+/** A message of the workspace changed status. */
+export type MessageStatusEvent = WebhookEventOf<'message.status', Message>;
+
+/** A message was refused. */
+export type MessageRefusedEvent = WebhookEventOf<'message.refused', Message>;
+
+/** A channel changed, `data` is the channel as `channels.list` answers it. */
+export type ChannelUpdatedEvent = WebhookEventOf<'channel.updated', Channel>;
+
+/** Sent when you test the webhook address. Nothing to act on. */
+export type WebhookTestEvent = WebhookEventOf<'webhook.test', { message: string }>;
+
+/** An event type this version does not know yet. `data` is as it came. */
+export interface UnknownWebhookEvent {
+  type: string & {};
+  timestamp: string;
+  workspace: WebhookWorkspace;
+  data: unknown;
+}
+
+/** A verified webhook event. Switch on `type` to narrow `data`. */
+export type WebhookEvent =
+  | MessageReceivedEvent
+  | MessageStatusEvent
+  | MessageRefusedEvent
+  | ChannelUpdatedEvent
+  | WebhookTestEvent
+  | UnknownWebhookEvent;
+
+export interface VerifyWebhookOptions {
+  /** How many seconds the timestamp may be off your clock. Defaults to 300. */
+  tolerance?: number;
+}
+
+/** The request headers: a plain object such as Express `req.headers`, a Fetch `Headers` or a Map. */
+export type WebhookHeaders = Record<string, string | string[] | undefined> | Headers | Map<string, string>;
+
+/** A webhook that did not verify: a header is missing, the time is stale or no signature matches. Answer 400. */
+export declare class WebhookVerificationError extends Error {
+  constructor(message: string);
+}
+
+/**
+ * Checks a webhook's signature and answers the typed event. Pass the raw body exactly as received.
+ * It needs no API key. The secret defaults to `AIRBOX_WEBHOOK_SECRET`.
+ *
+ * @throws {WebhookVerificationError} When the webhook is not genuine or not fresh.
+ * @throws {Error} When no valid secret is set.
+ */
+export declare function verifyWebhook(
+  payload: string | Uint8Array | ArrayBuffer,
+  headers: WebhookHeaders,
+  secret?: string,
+  options?: VerifyWebhookOptions,
+): Promise<WebhookEvent>;
+
 export declare class Airbox {
   /**
    * @param apiKey A test key sends to the simulator, a live key to your connected channels.
@@ -279,6 +352,15 @@ export declare class Airbox {
 
   test: {
     inbound(params: InboundParams): Promise<Result<InboundMessage>>;
+  };
+
+  webhooks: {
+    verify(
+      payload: string | Uint8Array | ArrayBuffer,
+      headers: WebhookHeaders,
+      secret?: string,
+      options?: VerifyWebhookOptions,
+    ): Promise<WebhookEvent>;
   };
 
   /** Sends one request. A FormData body goes out as multipart, `{ raw: true }` answers bytes. */

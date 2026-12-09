@@ -82,6 +82,57 @@ await writeFile("copy.ogg", bytes);
 
 `upload` takes a `Blob`, a `Buffer` or a `Uint8Array`. The channel is `whatsapp` unless you set it.
 
+## Webhooks
+
+Airbox calls your webhook when a customer writes, a message changes status or a channel changes. Check each call
+before you trust it. `verifyWebhook` needs no API key, only the signing secret of the webhook, which starts with
+`whsec_`. Set it as `AIRBOX_WEBHOOK_SECRET` or pass it as the third argument.
+
+```js
+import express from "express";
+import { verifyWebhook, WebhookVerificationError } from "@airboxhq/api";
+
+const app = express();
+
+app.post("/airbox/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  let event;
+
+  try {
+    event = await verifyWebhook(req.body, req.headers);
+  } catch (error) {
+    if (error instanceof WebhookVerificationError) {
+      return res.sendStatus(400);
+    }
+
+    throw error;
+  }
+
+  if (event.type === "message.received") {
+    console.log(event.data.from, event.data.text?.body);
+  }
+
+  res.sendStatus(200);
+});
+```
+
+Pass the raw body exactly as it arrived. A body parsed and written again as JSON no longer matches the signature.
+`headers` is a plain object, a `Headers` or a `Map`. `client.webhooks.verify(...)` takes the same arguments.
+
+A webhook that does not verify throws `WebhookVerificationError`, so answer 400. A missing or invalid secret throws a
+plain `Error`, because that is a mistake in your setup. A timestamp more than 300 seconds from your clock is refused.
+Pass `{ tolerance: 600 }` as the fourth argument to change it.
+
+The event is `{ type, timestamp, workspace, data }`. The types:
+
+- `message.received`: `data` is an `InboundMessage`.
+- `message.status` and `message.refused`: `data` is a `Message`.
+- `channel.updated`: `data` is a `Channel`.
+- `webhook.test`: `data` is `{ message }`.
+
+A type this version does not know comes back as it is, with `data` untouched, so a new event never breaks your
+receiver. It runs in Node, Bun, Deno, Cloudflare Workers and the Next.js Edge runtime. The
+[webhook docs](https://airboxhq.dev/docs/webhooks) list every event.
+
 ## Contacts
 
 ```js
