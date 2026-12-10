@@ -41,12 +41,26 @@ console.log(message.status);
 The channel is `auto` unless you set it, so a reply goes out on the channel the customer last wrote on. The same
 `idempotencyKey` within 24 hours never sends twice.
 
-There is a call for each type: `sendText`, `sendImage`, `sendVideo`, `sendAudio` and `sendVoice`. Files go by `url`
-or by `mediaId`.
+There is a call for each type: `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendVoice`, `sendDocument`,
+`sendButtons`, `sendList` and `sendLocation`. Files go by `url` or by `mediaId`.
 
 ```js
 await client.messages.sendImage({ to: "+77011234567", url: "https://example.com/menu.jpg", caption: "Our menu" });
+
+await client.messages.sendDocument({ to: "+77011234567", url: "https://example.com/1042.pdf", filename: "invoice-1042.pdf" });
+
+await client.messages.sendButtons({
+  to: "+77011234567",
+  body: "Your order is ready. When will you pick it up?",
+  options: [
+    { id: "pickup-today", title: "Today" },
+    { id: "pickup-tomorrow", title: "Tomorrow" },
+  ],
+});
 ```
+
+A tap comes back in `message.received` as `button_reply`, with your `id` and the message it answers in `reply_to`. A
+list sent with `sendList` comes back the same way as `list_reply`. Lists and locations go on WhatsApp only.
 
 `messages.send(params)` still takes the full body, as in 0.1.0.
 
@@ -165,7 +179,9 @@ console.log(channels.map((channel) => `${channel.channel}: ${channel.status}`));
 await client.test.inbound({ from: "+77011234567", text: { body: "Hello!" }, name: "Asel" });
 ```
 
-Writes to your workspace as a customer. Only a test key may call it.
+Writes to your workspace as a customer. Only a test key may call it. With `type: "button_reply"` and
+`buttonReply: { id, title }` it taps the last buttons the test key sent that number, and `listReply` and `location`
+work the same way.
 
 ## Errors
 

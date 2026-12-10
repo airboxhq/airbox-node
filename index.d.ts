@@ -21,7 +21,7 @@ export interface SendMessageParams {
   to: string;
   /** `whatsapp`, `instagram` or `auto`. */
   channel: string;
-  /** `text`, `template`, `image`, `video`, `audio` or `voice`. */
+  /** `text`, `template`, `image`, `video`, `audio`, `voice`, `document`, `buttons`, `list` or `location`. */
   type: string;
   text?: { body: string };
   template?: { name: string; language: string; parameters?: string[] | Record<string, string> };
@@ -29,6 +29,54 @@ export interface SendMessageParams {
   video?: { url?: string; mediaId?: string; caption?: string };
   audio?: { url?: string; mediaId?: string };
   voice?: { url?: string; mediaId?: string };
+  document?: { url?: string; mediaId?: string; filename?: string; caption?: string };
+  buttons?: ButtonsContent;
+  list?: ListContent;
+  location?: LocationContent;
+}
+
+/** A reply button: the `id` you get back on a tap, and the `title` on the button, up to 20 characters. */
+export interface ButtonOption {
+  id: string;
+  title: string;
+}
+
+export interface ButtonsContent {
+  /** Up to 60 characters. Instagram joins it to the text. */
+  header?: string;
+  body: string;
+  footer?: string;
+  /** 1 to 3 buttons, ids and titles all different. */
+  options: ButtonOption[];
+}
+
+/** A row of a list: the `id` you get back on a choice, a `title` up to 24 characters and a `description` up to 72. */
+export interface ListRow {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+export interface ListSection {
+  title: string;
+  rows: ListRow[];
+}
+
+export interface ListContent {
+  header?: string;
+  body: string;
+  footer?: string;
+  /** The button that opens the list, up to 20 characters. */
+  button: string;
+  /** Up to 10 rows in all, no two ids alike. */
+  sections: ListSection[];
+}
+
+export interface LocationContent {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
 }
 
 export interface Message {
@@ -58,6 +106,26 @@ export interface SendAudioParams {
   to: string;
   url?: string;
   mediaId?: string;
+  channel?: string;
+}
+
+export interface SendDocumentParams extends SendMediaParams {
+  /** The name the customer sees. An uploaded file keeps its own when this is left out. */
+  filename?: string;
+}
+
+export interface SendButtonsParams extends ButtonsContent {
+  to: string;
+  channel?: string;
+}
+
+export interface SendListParams extends ListContent {
+  to: string;
+  channel?: string;
+}
+
+export interface SendLocationParams extends LocationContent {
+  to: string;
   channel?: string;
 }
 
@@ -156,7 +224,8 @@ export interface Channel {
   };
   /** WhatsApp only, null on other channels. */
   health: ChannelHealth | null;
-  rules: { free_text_window_hours: number; templates: boolean; receipts: string[] };
+  /** `types` are the values of `type` the channel takes. Another gets `type_unsupported`. */
+  rules: { free_text_window_hours: number | null; templates: boolean; types: string[]; receipts: string[] };
   alerts: unknown[];
   whatsapp?: { shared_with_phone_app: boolean };
   instagram?: unknown;
@@ -164,22 +233,55 @@ export interface Channel {
 
 export interface InboundParams {
   from: string;
-  text: { body: string };
+  /** Needed for a text, the default type. */
+  text?: { body: string };
   name?: string;
+  /** `text`, `voice`, `audio`, `image`, `video`, `document`, `location`, `button_reply` or `list_reply`. */
   type?: string;
+  /** For a made-up photo, video or document. */
   caption?: string;
+  location?: LocationContent;
+  /** Answers the last buttons the test key sent this number. */
+  buttonReply?: { id: string; title: string };
+  /** Answers the last list the test key sent this number. */
+  listReply?: { id: string; title: string; description?: string };
 }
 
+/** A file a customer sent. Download it with `media.download(media_id)` before `expires_at`. */
+export interface InboundMedia {
+  media_id: string;
+  mime_type: string;
+  /** Null on Instagram. */
+  sha256: string | null;
+  expires_at: string;
+  /** A photo, a video or a document only. */
+  caption?: string | null;
+  /** A document only. Null on Instagram. */
+  filename?: string | null;
+}
+
+/** What a customer sent. `type` names the key that holds it. */
 export interface InboundMessage {
   id: string;
   contact_id: string;
   from: string;
-  name: string;
+  name: string | null;
   channel: string;
+  /** `text`, `voice`, `audio`, `image`, `video`, `document`, `location`, `button_reply` or `list_reply`. More may come. */
   type: string;
-  text: { body: string };
+  /** Absent for a voice note, an audio file, a photo and a video. A document, a location, a tap and a choice have a label or title here. */
+  text?: { body: string };
+  voice?: InboundMedia;
+  audio?: InboundMedia;
+  image?: InboundMedia;
+  video?: InboundMedia;
+  document?: InboundMedia;
+  location?: { latitude: number; longitude: number; name: string | null; address: string | null; url: string | null };
+  /** A tap on your buttons or a template's. `reply_to` is the message it answers, null when it did not go through Airbox. */
+  button_reply?: { id: string; title: string; reply_to: string | null };
+  list_reply?: { id: string; title: string; description: string | null; reply_to: string | null };
   received_at: string;
-  free_text_until: string;
+  free_text_until: string | null;
 }
 
 export interface Contact {
@@ -330,6 +432,10 @@ export declare class Airbox {
     sendVideo(params: SendMediaParams, options?: RequestOptions): Promise<Result<Message>>;
     sendAudio(params: SendAudioParams, options?: RequestOptions): Promise<Result<Message>>;
     sendVoice(params: SendAudioParams, options?: RequestOptions): Promise<Result<Message>>;
+    sendDocument(params: SendDocumentParams, options?: RequestOptions): Promise<Result<Message>>;
+    sendButtons(params: SendButtonsParams, options?: RequestOptions): Promise<Result<Message>>;
+    sendList(params: SendListParams, options?: RequestOptions): Promise<Result<Message>>;
+    sendLocation(params: SendLocationParams, options?: RequestOptions): Promise<Result<Message>>;
     get(id: string): Promise<Result<Message>>;
   };
 

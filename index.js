@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
-export const VERSION = '0.4.1';
+export const VERSION = '0.5.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -23,12 +23,11 @@ function toApi(value) {
 
 const idempotency = (options = {}) => (options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {});
 
+/** The keys given, without those left undefined or null. */
+const given = (part) => Object.fromEntries(Object.entries(part).filter(([, value]) => value !== undefined && value !== null));
+
 /** `{ url }` or `{ media_id }`, plus the keys given. Keys that are not given stay out. */
-function mediaPart({ url, mediaId, ...rest }) {
-  return Object.fromEntries(
-    Object.entries({ url, media_id: mediaId, ...rest }).filter(([, value]) => value !== undefined && value !== null),
-  );
-}
+const mediaPart = ({ url, mediaId, ...rest }) => given({ url, media_id: mediaId, ...rest });
 
 class Messages {
   #client;
@@ -38,7 +37,7 @@ class Messages {
   }
 
   /**
-   * Sends a text, a template, an image or a voice message.
+   * Sends any message, the body as the API takes it.
    * The same `idempotencyKey` never sends twice.
    */
   send(params, options = {}) {
@@ -68,6 +67,26 @@ class Messages {
   /** A voice message, by `url` or by `mediaId`. */
   sendVoice({ to, url, mediaId, channel = 'auto' }, options = {}) {
     return this.send({ to, channel, type: 'voice', voice: mediaPart({ url, mediaId }) }, options);
+  }
+
+  /** A document, by `url` or by `mediaId`, with the `filename` the customer sees and an optional `caption`. */
+  sendDocument({ to, url, mediaId, filename, caption, channel = 'auto' }, options = {}) {
+    return this.send({ to, channel, type: 'document', document: mediaPart({ url, mediaId, filename, caption }) }, options);
+  }
+
+  /** A text with up to 3 reply buttons, each `{ id, title }`. A tap comes back as `button_reply`. */
+  sendButtons({ to, body, options: buttons, header, footer, channel = 'auto' }, options = {}) {
+    return this.send({ to, channel, type: 'buttons', buttons: given({ header, body, footer, options: buttons }) }, options);
+  }
+
+  /** A list that opens from its `button`, in `sections` of `rows`. A choice comes back as `list_reply`. WhatsApp only. */
+  sendList({ to, body, button, sections, header, footer, channel = 'auto' }, options = {}) {
+    return this.send({ to, channel, type: 'list', list: given({ header, body, footer, button, sections }) }, options);
+  }
+
+  /** A point on the map, with an optional `name` and `address`. WhatsApp only. */
+  sendLocation({ to, latitude, longitude, name, address, channel = 'auto' }, options = {}) {
+    return this.send({ to, channel, type: 'location', location: given({ latitude, longitude, name, address }) }, options);
   }
 
   /** A message by its id, with its current status. */

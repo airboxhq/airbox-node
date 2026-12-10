@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.4.1 and the User-Agent says so', async () => {
+test('version is 0.5.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.4.1');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.4.1');
+  assert.equal(VERSION, '0.5.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.5.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -81,6 +81,34 @@ test('messages.sendAudio and sendVoice', async () => {
 
   assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'audio', audio: { url: 'https://x/a.mp3' } });
   assert.deepEqual(json(calls[1]), { to: '+7701', channel: 'auto', type: 'voice', voice: { media_id: 'med_3' } });
+});
+
+test('messages.sendDocument with its filename and caption, no nulls', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  await client.messages.sendDocument({ to: '+7701', url: 'https://x/1042.pdf', filename: 'invoice-1042.pdf', caption: 'Invoice' });
+  await client.messages.sendDocument({ to: '+7701', mediaId: 'med_4', filename: null });
+
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'document', document: { url: 'https://x/1042.pdf', filename: 'invoice-1042.pdf', caption: 'Invoice' } });
+  assert.deepEqual(json(calls[1]), { to: '+7701', channel: 'auto', type: 'document', document: { media_id: 'med_4' } });
+});
+
+test('messages.sendButtons keeps the request options apart from the buttons', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  const buttons = [{ id: 'pickup-today', title: 'Today' }, { id: 'pickup-tomorrow', title: 'Tomorrow' }];
+  await client.messages.sendButtons({ to: '+7701', body: 'When?', options: buttons, footer: 'Shop' }, { idempotencyKey: 'k2' });
+
+  assert.equal(calls[0].headers['Idempotency-Key'], 'k2');
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'buttons', buttons: { body: 'When?', footer: 'Shop', options: buttons } });
+});
+
+test('messages.sendList and sendLocation', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1' } });
+  const sections = [{ title: 'Today', rows: [{ id: 'today-18', title: '18:00 to 20:00', description: 'By courier' }] }];
+  await client.messages.sendList({ to: '+7701', body: 'When?', button: 'Pick a time', sections, channel: 'whatsapp' });
+  await client.messages.sendLocation({ to: '+7701', latitude: 43.238949, longitude: 76.889709, name: 'Pickup point' });
+
+  assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'whatsapp', type: 'list', list: { body: 'When?', button: 'Pick a time', sections } });
+  assert.deepEqual(json(calls[1]), { to: '+7701', channel: 'auto', type: 'location', location: { latitude: 43.238949, longitude: 76.889709, name: 'Pickup point' } });
 });
 
 test('templates.list answers the array inside data', async () => {
@@ -200,6 +228,13 @@ test('test.inbound sends the body as given', async () => {
   assert.equal(calls[0].headers['Content-Type'], 'application/json');
   assert.deepEqual(json(calls[0]), { from: '+7701', text: { body: 'Hello' }, name: 'Asel' });
   assert.deepEqual(result.data, inbound);
+});
+
+test('test.inbound writes a tap in the API\'s snake_case', async () => {
+  const { client, calls } = setup({ status: 201, body: {} });
+  await client.test.inbound({ from: '+7701', type: 'button_reply', buttonReply: { id: 'pickup-today', title: 'Today' } });
+
+  assert.deepEqual(json(calls[0]), { from: '+7701', type: 'button_reply', button_reply: { id: 'pickup-today', title: 'Today' } });
 });
 
 test('an error answer becomes { data: null, error }', async () => {

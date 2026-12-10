@@ -5,6 +5,10 @@ const event = await verifyWebhook('', {});
 if (event.type === 'message.received') {
   const from: string = event.data.from;
   const body: string | undefined = event.data.text?.body;
+  const tapped: string | undefined = event.data.button_reply?.id;
+  const answers: string | null | undefined = event.data.list_reply?.reply_to;
+  const latitude: number | undefined = event.data.location?.latitude;
+  const filename: string | null | undefined = event.data.document?.filename;
 }
 
 switch (event.type) {
