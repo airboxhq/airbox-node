@@ -268,7 +268,10 @@ export type ChannelUpdatedEvent = WebhookEventOf<'channel.updated', Channel>;
 /** Sent when you test the webhook address. Nothing to act on. */
 export type WebhookTestEvent = WebhookEventOf<'webhook.test', { message: string }>;
 
-/** An event type this version does not know yet. `data` is as it came. */
+/**
+ * An event type this version does not know yet. `data` is as it came. `WebhookEvent` leaves it out so that checking
+ * `type` narrows `data`, so read one in a `switch`'s `default` as `event as UnknownWebhookEvent`.
+ */
 export interface UnknownWebhookEvent {
   type: string & {};
   timestamp: string;
@@ -276,14 +279,16 @@ export interface UnknownWebhookEvent {
   data: unknown;
 }
 
-/** A verified webhook event. Switch on `type` to narrow `data`. */
+/**
+ * A verified webhook event. Check or switch on `type` to narrow `data`. A type added after this version still comes
+ * back, with `data` as it came: TypeScript sees it only in a `switch`'s `default`, as `UnknownWebhookEvent`.
+ */
 export type WebhookEvent =
   | MessageReceivedEvent
   | MessageStatusEvent
   | MessageRefusedEvent
   | ChannelUpdatedEvent
-  | WebhookTestEvent
-  | UnknownWebhookEvent;
+  | WebhookTestEvent;
 
 export interface VerifyWebhookOptions {
   /** How many seconds the timestamp may be off your clock. Defaults to 300. */

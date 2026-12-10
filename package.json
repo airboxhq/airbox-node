@@ -1,6 +1,6 @@
 {
   "name": "@airboxhq/api",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Node.js SDK for the Airbox API: WhatsApp and Instagram messages through one REST API.",
   "type": "module",
   "exports": {
@@ -13,7 +13,7 @@
   "types": "./index.d.ts",
   "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test test/*.test.js && npx --yes --package typescript@6 tsc --noEmit --strict --module nodenext --target es2022 test/types.ts"
   },
   "engines": {
     "node": ">=18"

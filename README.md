@@ -130,7 +130,8 @@ The event is `{ type, timestamp, workspace, data }`. The types:
 - `webhook.test`: `data` is `{ message }`.
 
 A type this version does not know comes back as it is, with `data` untouched, so a new event never breaks your
-receiver. It runs in Node, Bun, Deno, Cloudflare Workers and the Next.js Edge runtime. The
+receiver. In TypeScript, checking `type` narrows `data`, and a newer type reaches only a `switch`'s `default`, where
+`event as UnknownWebhookEvent` reads it. It runs in Node, Bun, Deno, Cloudflare Workers and the Next.js Edge runtime. The
 [webhook docs](https://airboxhq.dev/docs/webhooks) list every event.
 
 ## Contacts

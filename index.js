@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
