@@ -347,8 +347,13 @@ export interface WebhookWorkspace {
   name: string;
 }
 
+/** `test` for the simulator and the test event, `live` for real channels, so one address can hear both. */
+export type WebhookMode = 'test' | 'live';
+
 interface WebhookEventOf<Type extends string, Data> {
   type: Type;
+  /** Missing on events sent before 12 December 2026. */
+  mode?: WebhookMode;
   /** When the event happened. The `webhook-timestamp` header is when this try was sent. */
   timestamp: string;
   workspace: WebhookWorkspace;
@@ -376,6 +381,7 @@ export type WebhookTestEvent = WebhookEventOf<'webhook.test', { message: string 
  */
 export interface UnknownWebhookEvent {
   type: string & {};
+  mode?: WebhookMode;
   timestamp: string;
   workspace: WebhookWorkspace;
   data: unknown;

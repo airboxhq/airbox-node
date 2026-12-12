@@ -136,7 +136,9 @@ A webhook that does not verify throws `WebhookVerificationError`, so answer 400.
 plain `Error`, because that is a mistake in your setup. A timestamp more than 300 seconds from your clock is refused.
 Pass `{ tolerance: 600 }` as the fourth argument to change it.
 
-The event is `{ type, timestamp, workspace, data }`. The types:
+The event is `{ type, mode, timestamp, workspace, data }`. `mode` is `'test'` for the simulator and the test event,
+`'live'` for real channels, so one address can hear both. It is missing on events sent before 12 December 2026. The
+types:
 
 - `message.received`: `data` is an `InboundMessage`.
 - `message.status` and `message.refused`: `data` is a `Message`.

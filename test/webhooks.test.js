@@ -25,7 +25,7 @@ async function signed(event, { timestamp = now(), secret = SECRET } = {}) {
   return { body, headers: { 'webhook-id': 'msg_1', 'webhook-timestamp': String(timestamp), 'webhook-signature': await sign('msg_1', timestamp, body, secret) } };
 }
 
-const event = (type, data) => ({ type, timestamp: '2026-10-09T09:30:00+00:00', workspace: WORKSPACE, data });
+const event = (type, data) => ({ type, mode: 'live', timestamp: '2026-10-09T09:30:00+00:00', workspace: WORKSPACE, data });
 
 const refused = (promise) => assert.rejects(promise, WebhookVerificationError);
 
@@ -34,6 +34,7 @@ test('the fixed vector from crm-ai verifies', async () => {
   const result = await verifyWebhook(VECTOR_BODY, headers, SECRET, { tolerance: 10 ** 9 });
 
   assert.equal(result.type, 'webhook.test');
+  assert.equal(result.mode, undefined);
   assert.equal(result.data.message, 'Checking the webhook address. If this event arrived, everything is set up.');
   assert.deepEqual(result.workspace, { id: '0199c5e2-0d4b-7e21-a3f6-8c2b1e7d9a40', name: 'Smile Clinic' });
   await refused(verifyWebhook(VECTOR_BODY, headers, SECRET));
@@ -53,6 +54,7 @@ test('each typed event parses to its type', async () => {
     const result = await verifyWebhook(body, headers, SECRET);
 
     assert.equal(result.type, type);
+    assert.equal(result.mode, 'live');
     assert.deepEqual(result.data, data);
     assert.deepEqual(result.workspace, WORKSPACE);
     assert.equal(result.timestamp, '2026-10-09T09:30:00+00:00');
