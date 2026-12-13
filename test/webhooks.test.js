@@ -34,6 +34,7 @@ test('the fixed vector from crm-ai verifies', async () => {
   const result = await verifyWebhook(VECTOR_BODY, headers, SECRET, { tolerance: 10 ** 9 });
 
   assert.equal(result.type, 'webhook.test');
+  assert.equal(result.id, 'msg_test_1');
   assert.equal(result.mode, undefined);
   assert.equal(result.data.message, 'Checking the webhook address. If this event arrived, everything is set up.');
   assert.deepEqual(result.workspace, { id: '0199c5e2-0d4b-7e21-a3f6-8c2b1e7d9a40', name: 'Smile Clinic' });
@@ -54,6 +55,7 @@ test('each typed event parses to its type', async () => {
     const result = await verifyWebhook(body, headers, SECRET);
 
     assert.equal(result.type, type);
+    assert.equal(result.id, 'msg_1');
     assert.equal(result.mode, 'live');
     assert.deepEqual(result.data, data);
     assert.deepEqual(result.workspace, WORKSPACE);

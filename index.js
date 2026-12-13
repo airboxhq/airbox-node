@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -352,7 +352,7 @@ export async function verifyWebhook(payload, headers, secret, options = {}) {
     throw new WebhookVerificationError('The webhook body is not an event.');
   }
 
-  return event;
+  return { ...event, id };
 }
 
 class Webhooks {

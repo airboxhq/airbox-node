@@ -2,6 +2,7 @@ import { verifyWebhook, type UnknownWebhookEvent, type WebhookMode } from '../in
 
 const event = await verifyWebhook('', {});
 const mode: WebhookMode | undefined = event.mode;
+const id: string = event.id;
 
 if (event.type === 'message.received') {
   const from: string = event.data.from;
@@ -33,6 +34,7 @@ switch (event.type) {
   default: {
     const unknown = event as UnknownWebhookEvent;
     const type: string = unknown.type;
+    const unknownId: string = unknown.id;
     const live: boolean = unknown.mode === ('live' satisfies WebhookMode);
     const data: unknown = unknown.data;
   }

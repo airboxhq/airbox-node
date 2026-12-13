@@ -351,6 +351,8 @@ export interface WebhookWorkspace {
 export type WebhookMode = 'test' | 'live';
 
 interface WebhookEventOf<Type extends string, Data> {
+  /** The event's `webhook-id`, the same on every retry, so skip an id you have handled. */
+  id: string;
   type: Type;
   /** Missing on events sent before 12 December 2026. */
   mode?: WebhookMode;
@@ -380,6 +382,8 @@ export type WebhookTestEvent = WebhookEventOf<'webhook.test', { message: string 
  * `type` narrows `data`, so read one in a `switch`'s `default` as `event as UnknownWebhookEvent`.
  */
 export interface UnknownWebhookEvent {
+  /** The event's `webhook-id`, the same on every retry, so skip an id you have handled. */
+  id: string;
   type: string & {};
   mode?: WebhookMode;
   timestamp: string;
