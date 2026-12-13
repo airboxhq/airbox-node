@@ -150,6 +150,14 @@ receiver. In TypeScript, checking `type` narrows `data`, and a newer type reache
 `event as UnknownWebhookEvent` reads it. It runs in Node, Bun, Deno, Cloudflare Workers and the Next.js Edge runtime. The
 [webhook docs](https://airboxhq.dev/docs/webhooks) list every event.
 
+To try a receiver on your computer, the [Airbox CLI](https://github.com/airboxhq/cli) forwards your workspace's test
+events to it, signed as Airbox signs them. It takes a test key from `AIRBOX_API_KEY` and saves the listen secret as
+`AIRBOX_WEBHOOK_SECRET` in `.env`:
+
+```bash
+npx -y @airboxhq/cli webhooks listen --forward-to http://localhost:3000/airbox/webhook
+```
+
 ## Contacts
 
 ```js
