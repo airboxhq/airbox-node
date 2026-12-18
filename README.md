@@ -41,6 +41,16 @@ console.log(message.status);
 The channel is `auto` unless you set it, so a reply goes out on the channel the customer last wrote on. The same
 `idempotencyKey` within 24 hours never sends twice.
 
+`to` takes a phone in E.164, a WhatsApp `user_id` such as `KZ.13491208655302741918` or an Instagram id. A WhatsApp
+customer who shares no number has `from: null` on their message and a `user_id` to answer by:
+
+```js
+await client.messages.sendText({ to: message.user_id, body: "Thanks, we got it" });
+```
+
+A `user_id` that has not written yet gets `recipient_unknown`, and a message that needs a phone, such as an
+authentication template, gets `phone_required`.
+
 There is a call for each type: `sendText`, `sendImage`, `sendVideo`, `sendAudio`, `sendVoice`, `sendDocument`,
 `sendButtons`, `sendList` and `sendLocation`. Files go by `url` or by `mediaId`.
 

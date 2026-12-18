@@ -5,7 +5,9 @@ const mode: WebhookMode | undefined = event.mode;
 const id: string = event.id;
 
 if (event.type === 'message.received') {
-  const from: string = event.data.from;
+  const from: string | null = event.data.from;
+  const userId: string | null = event.data.user_id;
+  const username: string | null = event.data.username;
   const body: string | undefined = event.data.text?.body;
   const tapped: string | undefined = event.data.button_reply?.id;
   const answers: string | null | undefined = event.data.list_reply?.reply_to;
@@ -15,7 +17,7 @@ if (event.type === 'message.received') {
 
 switch (event.type) {
   case 'message.received': {
-    const from: string = event.data.from;
+    const from: string | null = event.data.from;
     break;
   }
   case 'message.status':

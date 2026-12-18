@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.7.0 and the User-Agent says so', async () => {
+test('version is 0.8.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.7.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.7.0');
+  assert.equal(VERSION, '0.8.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.8.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -59,6 +59,17 @@ test('messages.sendText defaults to auto', async () => {
   assert.equal(calls[0].headers['Idempotency-Key'], 'k2');
   assert.deepEqual(json(calls[0]), { to: '+7701', channel: 'auto', type: 'text', text: { body: 'Hi' } });
   assert.equal(result.data.id, 'm1');
+});
+
+test('a WhatsApp user ID goes in `to` as given, and test.inbound takes one in `from`', async () => {
+  const { client, calls } = setup({ status: 201, body: { id: 'm1', user_id: 'KZ.13491208655302741918', username: null } });
+  const sent = await client.messages.sendText({ to: 'KZ.13491208655302741918', body: 'Hi' });
+  await client.test.inbound({ from: 'KZ.13491208655302741918', text: { body: 'Hello' } });
+
+  assert.deepEqual(json(calls[0]), { to: 'KZ.13491208655302741918', channel: 'auto', type: 'text', text: { body: 'Hi' } });
+  assert.equal(json(calls[1]).from, 'KZ.13491208655302741918');
+  assert.equal(sent.data.user_id, 'KZ.13491208655302741918');
+  assert.equal(sent.data.username, null);
 });
 
 test('messages.sendImage and sendVideo by url and by mediaId, no nulls', async () => {

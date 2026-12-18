@@ -17,7 +17,7 @@ export interface AirboxError {
 export type Result<T> = { data: T; error: null } | { data: null; error: AirboxError };
 
 export interface SendMessageParams {
-  /** A phone in E.164 for WhatsApp, the `from` of the customer's message for Instagram. */
+  /** A phone in E.164 or a WhatsApp `user_id` for WhatsApp, the `from` of the customer's message for Instagram. */
   to: string;
   /** `whatsapp`, `instagram` or `auto`. */
   channel: string;
@@ -83,6 +83,10 @@ export interface Message {
   id: string;
   status: string;
   channel: string;
+  /** The customer's WhatsApp user ID from Meta, null on other channels and when Meta sent none. */
+  user_id: string | null;
+  /** The customer's WhatsApp username, null when they have none. */
+  username: string | null;
   [field: string]: unknown;
 }
 
@@ -232,6 +236,7 @@ export interface Channel {
 }
 
 export interface InboundParams {
+  /** A phone in E.164 or a WhatsApp `user_id` such as `KZ.13491208655302741918`. */
   from: string;
   /** Needed for a text, the default type. */
   text?: { body: string };
@@ -264,7 +269,12 @@ export interface InboundMedia {
 export interface InboundMessage {
   id: string;
   contact_id: string;
-  from: string;
+  /** Null for a WhatsApp customer whose number Meta does not show: answer them by `user_id`. */
+  from: string | null;
+  /** A WhatsApp customer's user ID, which `to` takes in place of a number. Null on other channels and when Meta sent none. */
+  user_id: string | null;
+  /** The customer's WhatsApp username, null when they have none. */
+  username: string | null;
   name: string | null;
   channel: string;
   /** `text`, `voice`, `audio`, `image`, `video`, `document`, `location`, `button_reply` or `list_reply`. More may come. */
@@ -287,7 +297,12 @@ export interface InboundMessage {
 export interface Contact {
   id: string;
   name: string;
+  /** Null for a customer known only on Instagram or by a WhatsApp `user_id`. */
   phone: string | null;
+  /** Their WhatsApp user ID, which `to` takes in place of a number. Null when Meta sent none. */
+  user_id: string | null;
+  /** Their WhatsApp username, null when they have none. */
+  username: string | null;
   instagram_id: string | null;
   /** The channel the customer last wrote on: `whatsapp`, `instagram` or `simulator`. */
   channel: string | null;
