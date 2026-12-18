@@ -241,7 +241,7 @@ export interface InboundParams {
   /** Needed for a text, the default type. */
   text?: { body: string };
   name?: string;
-  /** `text`, `voice`, `audio`, `image`, `video`, `document`, `location`, `button_reply` or `list_reply`. */
+  /** `text`, `voice`, `audio`, `image`, `video`, `document`, `location`, `button_reply`, `list_reply`, `reaction` or `edit`. */
   type?: string;
   /** For a made-up photo, video or document. */
   caption?: string;
@@ -250,6 +250,19 @@ export interface InboundParams {
   buttonReply?: { id: string; title: string };
   /** Answers the last list the test key sent this number. */
   listReply?: { id: string; title: string; description?: string };
+  /** With `type: 'reaction'`. Leave `emoji` out when `action` is `removed`. */
+  reaction?: { messageId: string; emoji?: string | null; action?: 'added' | 'removed' };
+  /** With `type: 'edit'`. The message must be a text the made-up customer wrote. */
+  edit?: { messageId: string; text: string };
+  /** Makes a text a reply to an Instagram story. */
+  replyTo?: { type: 'story'; id: string; url?: string | null };
+}
+
+/** The Instagram story a message answers. Meta lets `url` expire, so keep what you need when the message arrives. */
+export interface InboundReplyTo {
+  type: 'story';
+  id: string;
+  url: string | null;
 }
 
 /** A file a customer sent. Download it with `media.download(media_id)` before `expires_at`. */
@@ -290,8 +303,41 @@ export interface InboundMessage {
   /** A tap on your buttons or a template's. `reply_to` is the message it answers, null when it did not go through Airbox. */
   button_reply?: { id: string; title: string; reply_to: string | null };
   list_reply?: { id: string; title: string; description: string | null; reply_to: string | null };
+  /** The Instagram story the message answers, null when it answers none. */
+  reply_to: InboundReplyTo | null;
+  /** When the customer last edited the message, null when they never did. `text` then holds the new text. */
+  edited_at: string | null;
   received_at: string;
   free_text_until: string | null;
+}
+
+/** A customer reacted to a message or took the reaction back: the `message.reaction` webhook's `data`. */
+export interface Reaction {
+  /** The message reacted to, null when it is not one we have. */
+  message_id: string | null;
+  contact_id: string;
+  from: string | null;
+  user_id: string | null;
+  username: string | null;
+  channel: string;
+  /** Empty for a reaction taken back. */
+  emoji: string;
+  action: 'added' | 'removed';
+  reacted_at: string;
+}
+
+/** A customer edited a message: the `message.edited` webhook's `data`. `id` is the message that was edited. */
+export interface Edit {
+  id: string;
+  contact_id: string;
+  from: string | null;
+  user_id: string | null;
+  username: string | null;
+  channel: string;
+  /** The new text. */
+  text: string;
+  edit_count: number;
+  edited_at: string;
 }
 
 export interface Contact {
@@ -380,6 +426,12 @@ interface WebhookEventOf<Type extends string, Data> {
 /** A customer wrote to you. */
 export type MessageReceivedEvent = WebhookEventOf<'message.received', InboundMessage>;
 
+/** A customer reacted to a message. */
+export type MessageReactionEvent = WebhookEventOf<'message.reaction', Reaction>;
+
+/** A customer edited a message. */
+export type MessageEditedEvent = WebhookEventOf<'message.edited', Edit>;
+
 /** A message of the workspace changed status. */
 export type MessageStatusEvent = WebhookEventOf<'message.status', Message>;
 
@@ -412,6 +464,8 @@ export interface UnknownWebhookEvent {
  */
 export type WebhookEvent =
   | MessageReceivedEvent
+  | MessageReactionEvent
+  | MessageEditedEvent
   | MessageStatusEvent
   | MessageRefusedEvent
   | ChannelUpdatedEvent
@@ -487,6 +541,8 @@ export declare class Airbox {
   };
 
   test: {
+    inbound(params: InboundParams & { type: 'reaction' }): Promise<Result<Reaction>>;
+    inbound(params: InboundParams & { type: 'edit' }): Promise<Result<Edit>>;
     inbound(params: InboundParams): Promise<Result<InboundMessage>>;
   };
 

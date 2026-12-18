@@ -1,4 +1,4 @@
-import { verifyWebhook, type UnknownWebhookEvent, type WebhookMode } from '../index.js';
+import { Airbox, verifyWebhook, type UnknownWebhookEvent, type WebhookMode } from '../index.js';
 
 const event = await verifyWebhook('', {});
 const mode: WebhookMode | undefined = event.mode;
@@ -13,11 +13,27 @@ if (event.type === 'message.received') {
   const answers: string | null | undefined = event.data.list_reply?.reply_to;
   const latitude: number | undefined = event.data.location?.latitude;
   const filename: string | null | undefined = event.data.document?.filename;
+  const storyId: string | undefined = event.data.reply_to?.id;
+  const storyUrl: string | null | undefined = event.data.reply_to?.url;
+  const editedAt: string | null = event.data.edited_at;
 }
 
 switch (event.type) {
   case 'message.received': {
     const from: string | null = event.data.from;
+    break;
+  }
+  case 'message.reaction': {
+    const messageId: string | null = event.data.message_id;
+    const emoji: string = event.data.emoji;
+    const action: 'added' | 'removed' = event.data.action;
+    const reactedAt: string = event.data.reacted_at;
+    break;
+  }
+  case 'message.edited': {
+    const text: string = event.data.text;
+    const count: number = event.data.edit_count;
+    const editedAt: string = event.data.edited_at;
     break;
   }
   case 'message.status':
@@ -41,3 +57,11 @@ switch (event.type) {
     const data: unknown = unknown.data;
   }
 }
+
+const client = new Airbox('abx_test_x');
+const reacted = await client.test.inbound({ from: '+7701', type: 'reaction', reaction: { messageId: 'm1', emoji: '👍' } });
+const reactedAction: 'added' | 'removed' | undefined = reacted.data?.action;
+const edited = await client.test.inbound({ from: '+7701', type: 'edit', edit: { messageId: 'm1', text: 'New' } });
+const editCount: number | undefined = edited.data?.edit_count;
+const text = await client.test.inbound({ from: '+7701', text: { body: 'Hi' }, replyTo: { type: 'story', id: 's1' } });
+const replyTo: 'story' | undefined = text.data?.reply_to?.type;

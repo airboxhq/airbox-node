@@ -152,6 +152,8 @@ channels, so one address can hear both. It is missing on events sent before 12 D
 types:
 
 - `message.received`: `data` is an `InboundMessage`.
+- `message.reaction`: `data` is a `Reaction`.
+- `message.edited`: `data` is an `Edit`.
 - `message.status` and `message.refused`: `data` is a `Message`.
 - `channel.updated`: `data` is a `Channel`.
 - `webhook.test`: `data` is `{ message }`.
@@ -202,7 +204,11 @@ await client.test.inbound({ from: "+77011234567", text: { body: "Hello!" }, name
 
 Writes to your workspace as a customer. Only a test key may call it. With `type: "button_reply"` and
 `buttonReply: { id, title }` it taps the last buttons the test key sent that number, and `listReply` and `location`
-work the same way.
+work the same way. `type: "reaction"` with `reaction: { messageId, emoji, action }` answers a `Reaction`, `type: "edit"` with
+`edit: { messageId, text }` an `Edit`, and `replyTo: { type: "story", id, url }` on a text makes it a story reply.
+
+A message from Instagram can answer a story, so `reply_to` on an `InboundMessage` is `{ type: "story", id, url }` or
+`null`, and `edited_at` is when the customer last edited it, `null` when they never did.
 
 ## Errors
 

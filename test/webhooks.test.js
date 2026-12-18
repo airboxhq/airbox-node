@@ -43,7 +43,9 @@ test('the fixed vector from crm-ai verifies', async () => {
 
 test('each typed event parses to its type', async () => {
   const types = {
-    'message.received': { id: 'm1', contact_id: 'c1', from: '+7701', name: 'Asel', channel: 'whatsapp', type: 'text', text: { body: 'Hi' }, received_at: 'x', free_text_until: null },
+    'message.received': { id: 'm1', contact_id: 'c1', from: '+7701', name: 'Asel', channel: 'whatsapp', type: 'text', text: { body: 'Hi' }, reply_to: null, edited_at: null, received_at: 'x', free_text_until: null },
+    'message.reaction': { message_id: 'm1', contact_id: 'c1', from: '+7701', user_id: null, username: null, channel: 'whatsapp', emoji: '👍', action: 'added', reacted_at: 'x' },
+    'message.edited': { id: 'm1', contact_id: 'c1', from: '+7701', user_id: null, username: null, channel: 'instagram', text: 'New', edit_count: 1, edited_at: 'x' },
     'message.status': { id: 'm2', status: 'delivered', channel: 'whatsapp' },
     'message.refused': { id: 'm3', status: 'refused', channel: 'whatsapp' },
     'channel.updated': { channel: 'whatsapp', status: 'connected' },
@@ -61,6 +63,15 @@ test('each typed event parses to its type', async () => {
     assert.deepEqual(result.workspace, WORKSPACE);
     assert.equal(result.timestamp, '2026-10-09T09:30:00+00:00');
   }
+});
+
+test('a story reply and an edited message keep reply_to and edited_at as sent', async () => {
+  const data = { id: 'm1', reply_to: { type: 'story', id: 's1', url: null }, edited_at: '2026-10-09T09:31:00+00:00' };
+  const { body, headers } = await signed(event('message.received', data));
+  const result = await verifyWebhook(body, headers, SECRET);
+
+  assert.deepEqual(result.data.reply_to, { type: 'story', id: 's1', url: null });
+  assert.equal(result.data.edited_at, '2026-10-09T09:31:00+00:00');
 });
 
 test('an unknown type gives a generic event', async () => {

@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.8.0 and the User-Agent says so', async () => {
+test('version is 0.9.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.8.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.8.0');
+  assert.equal(VERSION, '0.9.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.9.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -246,6 +246,17 @@ test('test.inbound writes a tap in the API\'s snake_case', async () => {
   await client.test.inbound({ from: '+7701', type: 'button_reply', buttonReply: { id: 'pickup-today', title: 'Today' } });
 
   assert.deepEqual(json(calls[0]), { from: '+7701', type: 'button_reply', button_reply: { id: 'pickup-today', title: 'Today' } });
+});
+
+test('test.inbound writes a reaction, an edit and a story reply in the API\'s snake_case', async () => {
+  const { client, calls } = setup({ status: 201, body: {} });
+  await client.test.inbound({ from: '+7701', type: 'reaction', reaction: { messageId: 'm1', emoji: '👍', action: 'added' } });
+  await client.test.inbound({ from: '+7701', type: 'edit', edit: { messageId: 'm1', text: 'New' } });
+  await client.test.inbound({ from: '+7701', text: { body: 'Hi' }, replyTo: { type: 'story', id: 's1', url: 'https://x/s1' } });
+
+  assert.deepEqual(json(calls[0]), { from: '+7701', type: 'reaction', reaction: { message_id: 'm1', emoji: '👍', action: 'added' } });
+  assert.deepEqual(json(calls[1]), { from: '+7701', type: 'edit', edit: { message_id: 'm1', text: 'New' } });
+  assert.deepEqual(json(calls[2]), { from: '+7701', text: { body: 'Hi' }, reply_to: { type: 'story', id: 's1', url: 'https://x/s1' } });
 });
 
 test('an error answer becomes { data: null, error }', async () => {
