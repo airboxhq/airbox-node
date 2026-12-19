@@ -210,10 +210,69 @@ work the same way. `type: "reaction"` with `reaction: { messageId, emoji, action
 A message from Instagram can answer a story, so `reply_to` on an `InboundMessage` is `{ type: "story", id, url }` or
 `null`, and `edited_at` is when the customer last edited it, `null` when they never did.
 
+## Connect link
+
+```js
+const { data: link } = await client.connectLink.create(
+  {
+    language: "en",
+    phone: { displayName: "Smile Clinic", category: "HEALTH", description: "Dental clinic in Almaty" },
+    business: { name: "Smile Clinic LLP", email: "hello@smile.kz", website: "https://smile.kz", country: "KZ" },
+  },
+  { idempotencyKey: "client-1042" },
+);
+console.log(link.url, link.expires_at, link.connected_channels);
+
+const { data: open } = await client.connectLink.get();
+await client.connectLink.revoke();
+```
+
+Send the `url` to your client. They connect WhatsApp and Instagram on that page, and `channel.updated` tells you when a
+channel connects. The link works for 7 days and replaces the open one. It needs a live key. `get` answers `not_found`
+when no link is open, and `revoke` answers `{ data: null, error: null }`. The same `idempotencyKey` within 24 hours
+returns the first link. Meta takes `phone.displayName`, `phone.category` and `phone.description` together, so send all
+three or none.
+
+## Workspace
+
+```js
+const { data } = await client.workspace.get();
+console.log(data.workspace.name, data.live, data.to_go_live.filter((step) => !step.done));
+```
+
+The workspace the key works in and the steps left before it goes live.
+
+## Account key
+
+An account key, `abx_acct_...`, sets up workspaces and their connect links for your clients. It sends no messages.
+`AirboxAccount` takes it and `Airbox` refuses it, the other way round for a workspace key.
+
+```js
+import { AirboxAccount } from "@airboxhq/api";
+
+const account = new AirboxAccount(process.env.AIRBOX_ACCOUNT_KEY);
+
+const { data: me } = await account.get();
+const { data: workspaces } = await account.workspaces.list();
+const { data: workspace } = await account.workspaces.get(workspaces[0].id);
+
+const { data: created } = await account.workspaces.create("Smile Clinic", { idempotencyKey: "client-1042" });
+console.log(created.keys.live.key, created.keys.test.key);
+
+const { data: link } = await account.connectLink.create(created.id, { language: "en" }, { idempotencyKey: "client-1042" });
+await account.connectLink.get(created.id);
+await account.connectLink.revoke(created.id);
+```
+
+`keys` holds the workspace's live and test keys, shown this once. A retry with the same `idempotencyKey` and name makes no
+second workspace and answers it without `keys`, so keep the keys from the first answer. The connect link takes the same
+params and answers the same `ConnectLink` as the workspace client, with no live key needed first.
+
 ## Errors
 
 Calls never throw on a refusal. They answer `{ data: null, error }`, with the API's own `code` and the `requestId` to
-quote to support.
+quote to support. A workspace key on an account call answers `account_key_required`, and an account key on a
+workspace call `workspace_key_required`.
 
 ```js
 const { data, error } = await client.media.download("med_missing");

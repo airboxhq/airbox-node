@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -217,6 +217,102 @@ class Test {
   }
 }
 
+class ConnectLink {
+  #client;
+  #base;
+
+  constructor(client, base = '/connect_link') {
+    this.#client = client;
+    this.#base = base;
+  }
+
+  /**
+   * Makes the link for a client to connect WhatsApp and Instagram, and replaces the open one. A live key only.
+   * The same `idempotencyKey` within 24 hours returns the first link.
+   */
+  create(params = {}, options = {}) {
+    return this.#client.request('POST', this.#base, toApi(params), idempotency(options));
+  }
+
+  /** The open link, with the channels already connected through it. `not_found` when none is open. */
+  get() {
+    return this.#client.request('GET', this.#base);
+  }
+
+  /** Closes the open link. Channels already connected stay. Asking again changes nothing. */
+  revoke() {
+    return this.#client.request('DELETE', this.#base);
+  }
+}
+
+class Workspace {
+  #client;
+
+  constructor(client) {
+    this.#client = client;
+  }
+
+  /** The workspace the key works in and what is left before it goes live. */
+  get() {
+    return this.#client.request('GET', '/workspace');
+  }
+}
+
+class AccountConnectLink {
+  #client;
+
+  constructor(client) {
+    this.#client = client;
+  }
+
+  #path(workspaceId) {
+    return `/account/workspaces/${encodeURIComponent(workspaceId)}/connect_link`;
+  }
+
+  /** Makes a workspace's connect link and replaces the open one. No live key is needed first. */
+  create(workspaceId, params = {}, options = {}) {
+    return this.#client.request('POST', this.#path(workspaceId), toApi(params), idempotency(options));
+  }
+
+  /** A workspace's open link. `not_found` when none is open. */
+  get(workspaceId) {
+    return this.#client.request('GET', this.#path(workspaceId));
+  }
+
+  /** Closes a workspace's open link. Asking again changes nothing. */
+  revoke(workspaceId) {
+    return this.#client.request('DELETE', this.#path(workspaceId));
+  }
+}
+
+class Workspaces {
+  #client;
+
+  constructor(client) {
+    this.#client = client;
+  }
+
+  /** The account's workspaces on the API plan, as the array inside the API's `data`. */
+  async list() {
+    const { data, error } = await this.#client.request('GET', '/account/workspaces');
+
+    return error ? { data: null, error } : { data: data?.data ?? [], error: null };
+  }
+
+  /** One workspace with what is left before it goes live and its channels. */
+  get(id) {
+    return this.#client.request('GET', `/account/workspaces/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * Makes a workspace for a new client. The answer carries its `keys` (`live` and `test`) this once.
+   * A retry with the same `idempotencyKey` and name makes no second workspace and answers it without `keys`.
+   */
+  create(name, options = {}) {
+    return this.#client.request('POST', '/account/workspaces', { name }, idempotency(options));
+  }
+}
+
 /** A webhook that did not verify: a header is missing, the time is stale or no signature matches. Answer 400. */
 export class WebhookVerificationError extends Error {
   constructor(message) {
@@ -364,31 +460,16 @@ class Webhooks {
   }
 }
 
-/** The Airbox API client. Make it with your API key, then call its resources: `client.messages.send(...)`. */
-export class Airbox {
+/** Sends the requests of a client and answers `{ data, error }`. */
+class Http {
   #apiKey;
   #baseUrl;
   #fetch;
 
-  /**
-   * @param {string} [apiKey] A test key sends to the simulator, a live key to your connected channels.
-   * @param {{ baseUrl?: string, fetch?: typeof fetch }} [options]
-   */
-  constructor(apiKey = process.env.AIRBOX_API_KEY, options = {}) {
-    if (!apiKey) {
-      throw new Error('An API key is required.');
-    }
-
+  constructor(apiKey, options) {
     this.#apiKey = apiKey;
     this.#baseUrl = (options.baseUrl ?? process.env.AIRBOX_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.#fetch = options.fetch ?? globalThis.fetch;
-    this.messages = new Messages(this);
-    this.templates = new Templates(this);
-    this.media = new Media(this);
-    this.contacts = new Contacts(this);
-    this.channels = new Channels(this);
-    this.test = new Test(this);
-    this.webhooks = new Webhooks();
   }
 
   /**
@@ -444,6 +525,63 @@ export class Airbox {
         messageId: error.message_id ?? null,
       },
     };
+  }
+}
+
+/** The Airbox API client. Make it with your API key, then call its resources: `client.messages.send(...)`. */
+export class Airbox extends Http {
+  /**
+   * @param {string} [apiKey] A test key sends to the simulator, a live key to your connected channels.
+   * @param {{ baseUrl?: string, fetch?: typeof fetch }} [options]
+   */
+  constructor(apiKey = process.env.AIRBOX_API_KEY, options = {}) {
+    if (!apiKey) {
+      throw new Error('An API key is required.');
+    }
+
+    if (apiKey.startsWith('abx_acct_')) {
+      throw new Error('This is an account key. Use AirboxAccount for an account key.');
+    }
+
+    super(apiKey, options);
+    this.messages = new Messages(this);
+    this.templates = new Templates(this);
+    this.media = new Media(this);
+    this.contacts = new Contacts(this);
+    this.channels = new Channels(this);
+    this.connectLink = new ConnectLink(this);
+    this.workspace = new Workspace(this);
+    this.test = new Test(this);
+    this.webhooks = new Webhooks();
+  }
+}
+
+/**
+ * The Airbox account client. Make it with an account key, `abx_acct_...`, to set up workspaces and their connect links.
+ * It sends no messages: use `Airbox` with a workspace key for that.
+ */
+export class AirboxAccount extends Http {
+  /**
+   * @param {string} [apiKey] An account key, it starts with abx_acct_.
+   * @param {{ baseUrl?: string, fetch?: typeof fetch }} [options]
+   */
+  constructor(apiKey = process.env.AIRBOX_ACCOUNT_KEY, options = {}) {
+    if (!apiKey) {
+      throw new Error('An account key is required.');
+    }
+
+    if (apiKey.startsWith('abx_live_') || apiKey.startsWith('abx_test_')) {
+      throw new Error('This is a workspace key. Use Airbox for a workspace key.');
+    }
+
+    super(apiKey, options);
+    this.workspaces = new Workspaces(this);
+    this.connectLink = new AccountConnectLink(this);
+  }
+
+  /** The account: its id, name, how many workspaces it runs on the API plan and its webhook. */
+  get() {
+    return this.request('GET', '/account');
   }
 }
 

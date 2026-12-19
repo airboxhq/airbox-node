@@ -1,4 +1,4 @@
-import { Airbox, verifyWebhook, type UnknownWebhookEvent, type WebhookMode } from '../index.js';
+import { Airbox, AirboxAccount, verifyWebhook, type UnknownWebhookEvent, type WebhookMode } from '../index.js';
 
 const event = await verifyWebhook('', {});
 const mode: WebhookMode | undefined = event.mode;
@@ -65,3 +65,25 @@ const edited = await client.test.inbound({ from: '+7701', type: 'edit', edit: { 
 const editCount: number | undefined = edited.data?.edit_count;
 const text = await client.test.inbound({ from: '+7701', text: { body: 'Hi' }, replyTo: { type: 'story', id: 's1' } });
 const replyTo: 'story' | undefined = text.data?.reply_to?.type;
+
+const created = await client.connectLink.create({ language: 'ru', phone: { displayName: 'Smile', category: 'HEALTH', description: 'Clinic' } }, { idempotencyKey: 'k' });
+const linkUrl: string | undefined = created.data?.url;
+const connected: Array<'whatsapp' | 'instagram'> | undefined = created.data?.connected_channels;
+const current = await client.workspace.get();
+const claimBy: string | null | undefined = current.data?.claim_by;
+const stepDone: boolean | undefined = current.data?.to_go_live[0]?.done;
+
+const account = new AirboxAccount('abx_acct_x');
+const me = await account.get();
+const workspaceCount: number | undefined = me.data?.workspaces;
+const hook: string | null | undefined = me.data?.webhook.url;
+const made = await account.workspaces.create('Smile', { idempotencyKey: 'k' });
+const liveKey: string | undefined = made.data?.keys?.live.key;
+const listed = await account.workspaces.list();
+const live: boolean | undefined = listed.data?.[0]?.live;
+const detail = await account.workspaces.get('w1');
+const channelStatus: string | undefined = detail.data?.channels[0]?.status;
+const accountLink = await account.connectLink.create('w1', { business: { id: '123456' } });
+const accountLinkUrl: string | undefined = accountLink.data?.url;
+const revoked = await account.connectLink.revoke('w1');
+const nothing: null | undefined = revoked.data;

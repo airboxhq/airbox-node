@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Airbox, VERSION } from '../index.js';
+import { Airbox, AirboxAccount, VERSION } from '../index.js';
 
 const BASE = 'https://api.test/v1';
 
@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.9.0 and the User-Agent says so', async () => {
+test('version is 0.10.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.9.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.9.0');
+  assert.equal(VERSION, '0.10.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.10.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -336,4 +336,165 @@ test('contacts.get answers the API error for an unknown id', async () => {
   assert.equal(result.error.code, 'not_found');
   assert.equal(result.error.status, 404);
   assert.equal(result.error.requestId, 'req_1');
+});
+
+const link = { url: 'https://connect.test/c/abc', expires_at: '2026-12-26T10:00:00+00:00', connected_channels: ['whatsapp'], created_at: '2026-12-19T10:00:00+00:00' };
+
+function accountSetup(answer = { status: 200, body: {} }) {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, ...init });
+
+    return new Response(answer.status === 204 ? null : JSON.stringify(answer.body), { status: answer.status });
+  };
+
+  return { calls, client: new AirboxAccount('abx_acct_1', { baseUrl: BASE, fetch }) };
+}
+
+test('connectLink.create posts the body in snake_case with the idempotency key', async () => {
+  const { client, calls } = setup({ status: 201, body: link });
+  const result = await client.connectLink.create(
+    { language: 'ru', phone: { displayName: 'Smile', category: 'HEALTH', description: 'Dental clinic' }, business: { name: 'Smile LLP', email: 'a@b.kz', website: 'https://b.kz', country: 'KZ' } },
+    { idempotencyKey: 'client-1042' },
+  );
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/connect_link`);
+  assert.equal(calls[0].headers.Authorization, 'Bearer key_1');
+  assert.equal(calls[0].headers['Idempotency-Key'], 'client-1042');
+  assert.deepEqual(json(calls[0]), {
+    language: 'ru',
+    phone: { display_name: 'Smile', category: 'HEALTH', description: 'Dental clinic' },
+    business: { name: 'Smile LLP', email: 'a@b.kz', website: 'https://b.kz', country: 'KZ' },
+  });
+  assert.deepEqual(result, { data: link, error: null });
+  assert.deepEqual(result.data.connected_channels, ['whatsapp']);
+});
+
+test('connectLink.create with no params sends an empty body and no idempotency header', async () => {
+  const { client, calls } = setup({ status: 201, body: link });
+  await client.connectLink.create();
+
+  assert.deepEqual(json(calls[0]), {});
+  assert.equal(calls[0].headers['Idempotency-Key'], undefined);
+});
+
+test('connectLink.get and revoke, with 204 on revoke', async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, ...init });
+
+    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(link), { status: 200 });
+  };
+  const client = new Airbox('key_1', { baseUrl: BASE, fetch });
+  const got = await client.connectLink.get();
+  const revoked = await client.connectLink.revoke();
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/connect_link`);
+  assert.equal(calls[0].body, undefined);
+  assert.equal(got.data.url, link.url);
+  assert.equal(calls[1].method, 'DELETE');
+  assert.equal(calls[1].url, `${BASE}/connect_link`);
+  assert.deepEqual(revoked, { data: null, error: null });
+});
+
+test('workspace.get answers the current workspace and the go-live steps', async () => {
+  const body = {
+    workspace: { id: 'w1', name: 'Smile Clinic' },
+    claim_by: null,
+    live: false,
+    to_go_live: [{ step: 'webhook', by: 'person', done: true, title: 'Set your webhook', description: 'Set it.', page: 'Webhook', url: 'https://app.test/webhook' }],
+  };
+  const { client, calls } = setup({ status: 200, body });
+  const result = await client.workspace.get();
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/workspace`);
+  assert.equal(result.data.workspace.name, 'Smile Clinic');
+  assert.equal(result.data.to_go_live[0].step, 'webhook');
+});
+
+test('the workspace client refuses an account key and names AirboxAccount', () => {
+  assert.throws(() => new Airbox('abx_acct_1'), /Use AirboxAccount for an account key/);
+});
+
+test('account.get', async () => {
+  const body = { id: 'a1', name: 'Zerno', created_at: '2026-10-09T09:30:00+00:00', workspaces: 2, webhook: { url: null, events: [] } };
+  const { client, calls } = accountSetup({ status: 200, body });
+  const result = await client.get();
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/account`);
+  assert.equal(calls[0].headers.Authorization, 'Bearer abx_acct_1');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.10.0');
+  assert.equal(result.data.workspaces, 2);
+  assert.equal(result.data.webhook.url, null);
+});
+
+test('workspaces.list answers the array inside data and workspaces.get encodes the id', async () => {
+  const state = { id: 'w1', name: 'Smile', live: false, to_go_live: [] };
+  const list = accountSetup({ status: 200, body: { data: [state] } });
+  const listed = await list.client.workspaces.list();
+  const one = accountSetup({ status: 200, body: { ...state, channels: [] } });
+  const got = await one.client.workspaces.get('a/b');
+
+  assert.equal(list.calls[0].method, 'GET');
+  assert.equal(list.calls[0].url, `${BASE}/account/workspaces`);
+  assert.deepEqual(listed, { data: [state], error: null });
+  assert.equal(one.calls[0].url, `${BASE}/account/workspaces/a%2Fb`);
+  assert.deepEqual(got.data.channels, []);
+});
+
+test('workspaces.create sends the name and answers the keys once', async () => {
+  const key = (mode) => ({ id: `k_${mode}`, name: mode, mode, key: `abx_${mode}_secret`, created_at: '2026-12-19T10:00:00+00:00' });
+  const first = accountSetup({ status: 201, body: { id: 'w1', name: 'Smile', live: false, to_go_live: [], keys: { live: key('live'), test: key('test') } } });
+  const created = await first.client.workspaces.create('Smile', { idempotencyKey: 'client-1042' });
+  const replay = accountSetup({ status: 201, body: { id: 'w1', name: 'Smile', live: false, to_go_live: [] } });
+  const again = await replay.client.workspaces.create('Smile', { idempotencyKey: 'client-1042' });
+
+  assert.equal(first.calls[0].method, 'POST');
+  assert.equal(first.calls[0].url, `${BASE}/account/workspaces`);
+  assert.equal(first.calls[0].headers['Idempotency-Key'], 'client-1042');
+  assert.deepEqual(json(first.calls[0]), { name: 'Smile' });
+  assert.equal(created.data.keys.live.key, 'abx_live_secret');
+  assert.equal(created.data.keys.test.mode, 'test');
+  assert.equal(again.data.keys, undefined);
+});
+
+test('account connectLink creates, reads and revokes by workspace', async () => {
+  const { client, calls } = accountSetup({ status: 201, body: link });
+  const created = await client.connectLink.create('w/1', { language: 'en', phone: { displayName: 'Smile', category: 'HEALTH', description: 'Clinic' } }, { idempotencyKey: 'k9' });
+  await client.connectLink.get('w/1');
+  const revoke = accountSetup({ status: 204 });
+  const revoked = await revoke.client.connectLink.revoke('w/1');
+
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].url, `${BASE}/account/workspaces/w%2F1/connect_link`);
+  assert.equal(calls[0].headers['Idempotency-Key'], 'k9');
+  assert.deepEqual(json(calls[0]), { language: 'en', phone: { display_name: 'Smile', category: 'HEALTH', description: 'Clinic' } });
+  assert.equal(created.data.expires_at, link.expires_at);
+  assert.equal(calls[1].method, 'GET');
+  assert.equal(calls[1].url, `${BASE}/account/workspaces/w%2F1/connect_link`);
+  assert.equal(revoke.calls[0].method, 'DELETE');
+  assert.equal(revoke.calls[0].url, `${BASE}/account/workspaces/w%2F1/connect_link`);
+  assert.deepEqual(revoked, { data: null, error: null });
+});
+
+test('the account client refuses workspace keys and a missing key', () => {
+  assert.throws(() => new AirboxAccount('abx_live_1'), /Use Airbox for a workspace key/);
+  assert.throws(() => new AirboxAccount('abx_test_1'), /Use Airbox for a workspace key/);
+  assert.throws(() => new AirboxAccount(''), /An account key is required/);
+});
+
+test('403 account_key_required and workspace_key_required are readable', async () => {
+  const wrong = setup({ status: 403, body: { error: { code: 'account_key_required', message: 'Use an account key.', request_id: 'req_2' } } });
+  const a = await wrong.client.request('GET', '/account');
+  const other = accountSetup({ status: 403, body: { error: { code: 'workspace_key_required', message: 'Use a workspace key.', request_id: 'req_3' } } });
+  const b = await other.client.get();
+
+  assert.equal(a.error.code, 'account_key_required');
+  assert.equal(a.error.status, 403);
+  assert.equal(b.error.code, 'workspace_key_required');
+  assert.equal(b.error.requestId, 'req_3');
 });

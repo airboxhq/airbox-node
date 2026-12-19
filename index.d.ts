@@ -235,6 +235,141 @@ export interface Channel {
   instagram?: unknown;
 }
 
+/** The categories Meta takes for a new number's business. */
+export type ConnectLinkPhoneCategory =
+  | 'APPAREL'
+  | 'AUTO'
+  | 'BEAUTY'
+  | 'EDU'
+  | 'ENTERTAIN'
+  | 'EVENT_PLAN'
+  | 'FINANCE'
+  | 'GOVT'
+  | 'GROCERY'
+  | 'HEALTH'
+  | 'HOTEL'
+  | 'NONPROFIT'
+  | 'OTHER'
+  | 'PROF_SERVICES'
+  | 'RESTAURANT'
+  | 'RETAIL'
+  | 'TRAVEL';
+
+export type ConnectLinkCountry =
+  | 'KZ'
+  | 'RU'
+  | 'UZ'
+  | 'KG'
+  | 'TJ'
+  | 'TM'
+  | 'AZ'
+  | 'AM'
+  | 'GE'
+  | 'BY'
+  | 'UA'
+  | 'MD'
+  | 'TR'
+  | 'AE'
+  | 'DE'
+  | 'GB'
+  | 'US'
+  | 'auto';
+
+/** The body of a connect link. Meta takes `phone.displayName`, `phone.category` and `phone.description` together. */
+export interface CreateConnectLinkParams {
+  /** The language of the link's page. The workspace owner's language when left out. */
+  language?: 'ru' | 'en';
+  phone?: {
+    /** The new number's name in WhatsApp, up to 75 characters. */
+    displayName?: string | null;
+    category?: ConnectLinkPhoneCategory;
+    /** What the business does, up to 512 characters. */
+    description?: string | null;
+  };
+  business?: {
+    /** The id of the client's business portfolio at Meta, 6 to 20 digits. With it, the other `business` fields are left out. */
+    id?: string;
+    /** Up to 75 characters. Needed with `email` and `website`, unless `id` is given. */
+    name?: string | null;
+    email?: string | null;
+    website?: string | null;
+    /** A listed code, or `auto` to take it from `business.phone`. `KZ` when neither is given. */
+    country?: ConnectLinkCountry;
+    /** In E.164, up to 32 characters. */
+    phone?: string | null;
+  };
+}
+
+export interface ConnectLink {
+  /** The address to send the client. It works until `expires_at`. */
+  url: string;
+  /** When the link stops working, 7 days after it was made. */
+  expires_at: string;
+  /** The channels the client connected through the link. Empty until one connects. */
+  connected_channels: Array<'whatsapp' | 'instagram'>;
+  created_at: string;
+}
+
+/** One step to going live. */
+export interface GoLiveStep {
+  step: 'claim' | 'webhook' | 'live_key' | 'channel' | 'first_message' | 'payment';
+  /** Who takes the step: `agent` at `endpoint`, `person` at `url`. */
+  by: 'agent' | 'person';
+  done: boolean;
+  title: string;
+  description: string;
+  /** A person's step only. */
+  page?: string;
+  /** A person's step only. */
+  url?: string | null;
+  /** An agent's step only. */
+  endpoint?: string | null;
+}
+
+/** The workspace a key works in, from `workspace.get()`. */
+export interface CurrentWorkspace {
+  workspace: { id: string; name: string };
+  /** When the workspace goes unless a person claims it. Null once claimed and for any other workspace. */
+  claim_by: string | null;
+  live: boolean;
+  to_go_live: GoLiveStep[];
+}
+
+export interface WorkspaceState {
+  id: string;
+  name: string;
+  live: boolean;
+  to_go_live: GoLiveStep[];
+}
+
+export interface WorkspaceDetail extends WorkspaceState {
+  channels: Channel[];
+}
+
+export interface NewWorkspaceKey {
+  id: string;
+  name: string;
+  mode: 'live' | 'test';
+  /** The key itself, shown this once. */
+  key: string;
+  created_at: string;
+}
+
+export interface CreatedWorkspace extends WorkspaceState {
+  /** The first keys, shown this once. Absent or null when an `idempotencyKey` replays the call. */
+  keys?: { live: NewWorkspaceKey; test: NewWorkspaceKey } | null;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  created_at: string;
+  /** How many workspaces the account runs on the API plan. */
+  workspaces: number;
+  /** The one webhook address the account's workspaces share. */
+  webhook: { url: string | null; events: string[] };
+}
+
 export interface InboundParams {
   /** A phone in E.164 or a WhatsApp `user_id` such as `KZ.13491208655302741918`. */
   from: string;
@@ -540,6 +675,18 @@ export declare class Airbox {
     list(): Promise<Result<Channel[]>>;
   };
 
+  connectLink: {
+    /** Live key only. The same `idempotencyKey` within 24 hours returns the first link. */
+    create(params?: CreateConnectLinkParams, options?: RequestOptions): Promise<Result<ConnectLink>>;
+    get(): Promise<Result<ConnectLink>>;
+    /** Answers `{ data: null, error: null }`. */
+    revoke(): Promise<Result<null>>;
+  };
+
+  workspace: {
+    get(): Promise<Result<CurrentWorkspace>>;
+  };
+
   test: {
     inbound(params: InboundParams & { type: 'reaction' }): Promise<Result<Reaction>>;
     inbound(params: InboundParams & { type: 'edit' }): Promise<Result<Edit>>;
@@ -556,6 +703,38 @@ export declare class Airbox {
   };
 
   /** Sends one request. A FormData body goes out as multipart, `{ raw: true }` answers bytes. */
+  request(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+    options?: { raw?: boolean },
+  ): Promise<Result<any>>;
+}
+
+export declare class AirboxAccount {
+  /**
+   * @param apiKey An account key, it starts with abx_acct_. Defaults to `AIRBOX_ACCOUNT_KEY`.
+   */
+  constructor(apiKey?: string, options?: { baseUrl?: string; fetch?: typeof fetch });
+
+  get(): Promise<Result<Account>>;
+
+  workspaces: {
+    list(): Promise<Result<WorkspaceState[]>>;
+    get(id: string): Promise<Result<WorkspaceDetail>>;
+    /** The answer carries `keys` once. A retry with the same `idempotencyKey` answers it without `keys`. */
+    create(name: string, options?: RequestOptions): Promise<Result<CreatedWorkspace>>;
+  };
+
+  connectLink: {
+    create(workspaceId: string, params?: CreateConnectLinkParams, options?: RequestOptions): Promise<Result<ConnectLink>>;
+    get(workspaceId: string): Promise<Result<ConnectLink>>;
+    /** Answers `{ data: null, error: null }`. */
+    revoke(workspaceId: string): Promise<Result<null>>;
+  };
+
+  /** Sends one request. */
   request(
     method: string,
     path: string,
