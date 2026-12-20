@@ -4,6 +4,8 @@ Send WhatsApp and Instagram messages with [Airbox](https://airboxhq.dev) from No
 
 The [docs](https://airboxhq.dev/docs) cover the API, [this SDK's page](https://airboxhq.dev/docs/sdks/node) shows every call in it with its endpoint, and [llms-full.txt](https://airboxhq.dev/llms-full.txt) gives a coding agent the whole API in one file.
 
+Start with the [quickstart](https://airboxhq.dev/docs/quickstart), test it on the simulator with [test mode](https://airboxhq.dev/docs/test-mode), and read [going live](https://airboxhq.dev/docs/going-live) before a client sends real messages.
+
 ## Install
 
 ```bash
@@ -23,6 +25,8 @@ const client = new Airbox(process.env.AIRBOX_API_KEY);
 A test key sends to the simulator, so you can try every call before connecting a number.
 
 ## Messages
+
+See [Sending messages](https://airboxhq.dev/docs/sending).
 
 ```js
 const { data, error } = await client.messages.sendText({
@@ -76,6 +80,8 @@ list sent with `sendList` comes back the same way as `list_reply`. Lists and loc
 
 ## Templates
 
+See [Templates](https://airboxhq.dev/docs/templates).
+
 ```js
 const { data: templates } = await client.templates.list();
 
@@ -89,6 +95,8 @@ await client.templates.send("order_ready", {
 `parameters` is a list for numbered placeholders or a map for named ones. Templates go out on WhatsApp.
 
 ## Media
+
+See [Media](https://airboxhq.dev/docs/media).
 
 ```js
 import { readFile, writeFile } from "node:fs/promises";
@@ -107,6 +115,8 @@ await writeFile("copy.ogg", bytes);
 `upload` takes a `Blob`, a `Buffer` or a `Uint8Array`. The channel is `whatsapp` unless you set it.
 
 ## Webhooks
+
+See [Webhooks](https://airboxhq.dev/docs/webhooks).
 
 Airbox calls your webhook when a customer writes, a message changes status or a channel changes. Check each call
 before you trust it. `verifyWebhook` needs no API key, only the signing secret of the webhook, which starts with
@@ -191,12 +201,16 @@ item as `after` to get the next page, and `limit` (1 to 100) to size it. Params 
 
 ## Channels
 
+See [Channels](https://airboxhq.dev/docs/channels).
+
 ```js
 const { data: channels } = await client.channels.list();
 console.log(channels.map((channel) => `${channel.channel}: ${channel.status}`));
 ```
 
 ## Test
+
+See [Test mode](https://airboxhq.dev/docs/test-mode).
 
 ```js
 await client.test.inbound({ from: "+77011234567", text: { body: "Hello!" }, name: "Asel" });
@@ -211,6 +225,8 @@ A message from Instagram can answer a story, so `reply_to` on an `InboundMessage
 `null`, and `edited_at` is when the customer last edited it, `null` when they never did.
 
 ## Connect link
+
+See [Connecting a client](https://airboxhq.dev/docs/connecting).
 
 ```js
 const { data: link } = await client.connectLink.create(
@@ -234,6 +250,8 @@ returns the first link. Meta takes `phone.displayName`, `phone.category` and `ph
 three or none.
 
 ## Workspace
+
+See [Clients and workspaces](https://airboxhq.dev/docs/workspaces).
 
 ```js
 const { data } = await client.workspace.get();
@@ -271,6 +289,8 @@ second workspace and answers it without `keys`, so keep the keys from the first 
 params and answers the same `ConnectLink` as the workspace client, with no live key needed first.
 
 ## Errors
+
+See [Errors and retries](https://airboxhq.dev/docs/errors-retries).
 
 Calls never throw on a refusal. They answer `{ data: null, error }`, with the API's own `code` and the `requestId` to
 quote to support. A workspace key on an account call answers `account_key_required`, and an account key on a
