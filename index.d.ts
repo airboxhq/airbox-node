@@ -368,6 +368,8 @@ export interface Account {
   workspaces: number;
   /** The one webhook address the account's workspaces share. */
   webhook: { url: string | null; events: string[] };
+  /** The account's balance, only while the wallet is on. `amount` is in the currency's minor units, `currency` is such as `KZT`. */
+  balance?: { amount: number; currency: string } | null;
 }
 
 export interface InboundParams {

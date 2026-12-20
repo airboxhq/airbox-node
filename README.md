@@ -247,6 +247,8 @@ The workspace the key works in and the steps left before it goes live.
 An account key, `abx_acct_...`, sets up workspaces and their connect links for your clients. It sends no messages.
 `AirboxAccount` takes it and `Airbox` refuses it, the other way round for a workspace key.
 
+While the wallet is on, `get()` also returns `balance`: `amount` in the currency's minor units, and `currency`, such as `KZT`. Without the wallet it is absent.
+
 ```js
 import { AirboxAccount } from "@airboxhq/api";
 

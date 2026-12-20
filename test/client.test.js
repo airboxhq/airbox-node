@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.10.0 and the User-Agent says so', async () => {
+test('version is 0.11.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.10.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.10.0');
+  assert.equal(VERSION, '0.11.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.11.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -427,9 +427,18 @@ test('account.get', async () => {
   assert.equal(calls[0].method, 'GET');
   assert.equal(calls[0].url, `${BASE}/account`);
   assert.equal(calls[0].headers.Authorization, 'Bearer abx_acct_1');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.10.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.11.0');
   assert.equal(result.data.workspaces, 2);
   assert.equal(result.data.webhook.url, null);
+});
+
+test('account.get carries the balance while the wallet is on and none without it', async () => {
+  const base = { id: 'a1', name: 'Zerno', created_at: '2026-10-09T09:30:00+00:00', workspaces: 2, webhook: { url: null, events: [] } };
+  const without = await accountSetup({ status: 200, body: base }).client.get();
+  const withBalance = await accountSetup({ status: 200, body: { ...base, balance: { amount: 499000, currency: 'KZT' } } }).client.get();
+
+  assert.equal(without.data.balance, undefined);
+  assert.deepEqual(withBalance.data.balance, { amount: 499000, currency: 'KZT' });
 });
 
 test('workspaces.list answers the array inside data and workspaces.get encodes the id', async () => {

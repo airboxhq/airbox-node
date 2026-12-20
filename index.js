@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_BASE_URL = 'https://api.airboxhq.dev/v1';
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 
 const snake = (key) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
@@ -579,7 +579,7 @@ export class AirboxAccount extends Http {
     this.connectLink = new AccountConnectLink(this);
   }
 
-  /** The account: its id, name, how many workspaces it runs on the API plan and its webhook. */
+  /** The account: its id, name, how many workspaces it runs on the API plan, its webhook and, while the wallet is on, its `balance`. */
   get() {
     return this.request('GET', '/account');
   }
