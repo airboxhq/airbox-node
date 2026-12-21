@@ -203,6 +203,8 @@ item as `after` to get the next page, and `limit` (1 to 100) to size it. Params 
 
 See [Channels](https://airboxhq.dev/docs/channels).
 
+On a WhatsApp number, `health.free_replies` holds the month's free replies: `used`, `limit`, `month`, `runs_out_on` and `as_of`. It is `null` until Meta has sent the month's figures.
+
 ```js
 const { data: channels } = await client.channels.list();
 console.log(channels.map((channel) => `${channel.channel}: ${channel.status}`));

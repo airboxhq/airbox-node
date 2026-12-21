@@ -188,7 +188,21 @@ export interface ChannelHealthReason {
   part: 'number' | 'account' | 'business' | 'app';
   status: 'limited' | 'blocked';
   /** What it is, when Airbox knows it. More codes may come. */
-  cause: 'payment_failed' | 'display_name_not_approved' | (string & {}) | null;
+  cause: 'payment_failed' | 'display_name_not_approved' | 'business_not_verified' | (string & {}) | null;
+}
+
+/** A WhatsApp number's free replies for the month, as Meta counted them. */
+export interface ChannelFreeReplies {
+  /** The replies the number has sent this month, as Meta counted them at `as_of`. */
+  used: number;
+  /** The replies a month Meta lets through free for each number. */
+  limit: number;
+  /** The month counted, `YYYY-MM`. */
+  month: string;
+  /** The day the free replies run out at the pace of the last 7 full days, `YYYY-MM-DD`. Null when they last the month, are gone already or there is no pace to go by. */
+  runs_out_on: string | null;
+  /** When Meta's figures were last fetched. Replies since then are not counted. */
+  as_of: string | null;
 }
 
 /** Meta's verdict on a WhatsApp number: whether it can send, and why not. */
@@ -199,6 +213,8 @@ export interface ChannelHealth {
   reasons: ChannelHealthReason[];
   name_status: string | null;
   checked_at: string | null;
+  /** The month's free replies. Null until Meta has sent the month's figures. */
+  free_replies?: ChannelFreeReplies | null;
 }
 
 /** Why a channel is `disconnected`. More codes may come. */

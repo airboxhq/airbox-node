@@ -18,12 +18,12 @@ function setup(answer = { status: 200, body: {} }) {
 
 const json = (call) => JSON.parse(call.body);
 
-test('version is 0.11.0 and the User-Agent says so', async () => {
+test('version is 0.12.0 and the User-Agent says so', async () => {
   const { client, calls } = setup();
   await client.messages.get('m1');
 
-  assert.equal(VERSION, '0.11.0');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.11.0');
+  assert.equal(VERSION, '0.12.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.12.0');
 });
 
 test('messages.send keeps the 0.1.0 body and idempotency header', async () => {
@@ -229,6 +229,16 @@ test('channels.list answers the array inside data', async () => {
   assert.deepEqual(result, { data: channels, error: null });
 });
 
+test('channels.list hands on health.free_replies as the API sends it, and none without it', async () => {
+  const free = { used: 812, limit: 1000, month: '2026-12', runs_out_on: '2026-12-27', as_of: '2026-12-21T08:00:00+05:00' };
+  const withFree = await setup({ status: 200, body: { data: [{ channel: 'whatsapp', health: { status: 'available', reasons: [], free_replies: free } }] } }).client.channels.list();
+  const without = await setup({ status: 200, body: { data: [{ channel: 'whatsapp', health: { status: 'limited', reasons: [{ part: 'business', status: 'limited', cause: 'business_not_verified' }] } }] } }).client.channels.list();
+
+  assert.deepEqual(withFree.data[0].health.free_replies, free);
+  assert.equal(without.data[0].health.free_replies, undefined);
+  assert.equal(without.data[0].health.reasons[0].cause, 'business_not_verified');
+});
+
 test('test.inbound sends the body as given', async () => {
   const inbound = { id: 'i1', from: '+7701', text: { body: 'Hello' } };
   const { client, calls } = setup({ status: 201, body: inbound });
@@ -427,7 +437,7 @@ test('account.get', async () => {
   assert.equal(calls[0].method, 'GET');
   assert.equal(calls[0].url, `${BASE}/account`);
   assert.equal(calls[0].headers.Authorization, 'Bearer abx_acct_1');
-  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.11.0');
+  assert.equal(calls[0].headers['User-Agent'], 'airbox-node/0.12.0');
   assert.equal(result.data.workspaces, 2);
   assert.equal(result.data.webhook.url, null);
 });
