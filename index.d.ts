@@ -85,7 +85,7 @@ export interface Message {
   channel: string;
   /** The customer's WhatsApp user ID from Meta, null on other channels and when Meta sent none. */
   user_id: string | null;
-  /** The customer's WhatsApp username, null when they have none. */
+  /** The customer's username without the @, null when they have none. */
   username: string | null;
   [field: string]: unknown;
 }
@@ -439,7 +439,7 @@ export interface InboundMessage {
   from: string | null;
   /** A WhatsApp customer's user ID, which `to` takes in place of a number. Null on other channels and when Meta sent none. */
   user_id: string | null;
-  /** The customer's WhatsApp username, null when they have none. */
+  /** The customer's username without the @, null when they have none. */
   username: string | null;
   name: string | null;
   channel: string;
@@ -500,7 +500,7 @@ export interface Contact {
   phone: string | null;
   /** Their WhatsApp user ID, which `to` takes in place of a number. Null when Meta sent none. */
   user_id: string | null;
-  /** Their WhatsApp username, null when they have none. */
+  /** Their username without the @, null when they have none. */
   username: string | null;
   instagram_id: string | null;
   /** The channel the customer last wrote on: `whatsapp`, `instagram` or `simulator`. */
